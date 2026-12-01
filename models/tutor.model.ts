@@ -27,23 +27,59 @@ export const minutesToTime = (totalMinutes: number): string => {
     return `${hours}:${minutes}`;
 };
 
-// Sub-document Interface
+// Memorization Range Interfaces
+export interface ITutorMemorizationPoint {
+    surah: string;
+    ayah: number;
+}
+
+export interface ITutorMemorizationRange {
+    start: ITutorMemorizationPoint;
+    end: ITutorMemorizationPoint;
+}
 
 // Base Tutor Interface
 export interface ITutor {
-    user: Types.ObjectId | IUser
+    user: Types.ObjectId | IUser;
     gender: Gender;
     maximumStudents: number;
+    memorizationRange?: ITutorMemorizationRange;
     isActive: boolean;
     createdAt?: Date;
     updatedAt?: Date;
 }
 
 // Document Interface
-export interface ITutorDocument extends ITutor, Document { }
+export interface ITutorDocument extends ITutor, Document {}
 
 // Model Interface
-export interface ITutorModel extends Model<ITutorDocument> { }
+export interface ITutorModel extends Model<ITutorDocument> {}
+
+const memorizationPointSchema = new Schema<ITutorMemorizationPoint>(
+    {
+        surah: {
+            type: String,
+            trim: true,
+        },
+        ayah: {
+            type: Number,
+            min: [1, "Ayah must be at least 1"],
+        },
+    },
+    { _id: false }
+);
+
+const memorizationRangeSchema = new Schema<ITutorMemorizationRange>(
+    {
+        start: {
+            type: memorizationPointSchema,
+        },
+        end: {
+            type: memorizationPointSchema,
+        },
+    },
+    { _id: false }
+);
 
 // Main Tutor Schema
 const tutorSchema = new Schema<ITutorDocument, ITutorModel>(
@@ -65,15 +101,17 @@ const tutorSchema = new Schema<ITutorDocument, ITutorModel>(
         },
         maximumStudents: {
             type: Number,
-            // required: [true, "Maximum students capacity is required"],
             min: [3, "Maximum students must be at least 3"],
             default: 5,
+        },
+        memorizationRange: {
+            type: memorizationRangeSchema,
         },
         isActive: {
             type: Boolean,
             default: true,
             index: true,
-        }
+        },
     },
     {
         timestamps: true,
