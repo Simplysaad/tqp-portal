@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { completeTutorOnboarding, CreateScheduleInput } from "@/actions/tutor.action";
+import SearchableSelect from "@/components/SearchableSelect";
+import { QURAN_SURAHS } from "@/lib/surah";
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
 
@@ -11,9 +13,34 @@ export default function TutorOnboardingForm({ userId }: { userId: string }) {
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
+    // Memorization range state
+    const [startSurah, setStartSurah] = useState<string>("Al-Fatihah");
+    const [startAyah, setStartAyah] = useState<number | "">(1);
+    const [endSurah, setEndSurah] = useState<string>("An-Nas");
+    const [endAyah, setEndAyah] = useState<number | "">(6);
+
     const [schedules, setSchedules] = useState<CreateScheduleInput[]>([
         { dayOfWeek: "monday", startTimeStr: "09:00", endTimeStr: "17:00", mode: "online", googleMeetLink: "" },
     ]);
+
+    const surahOptions = useMemo(
+        () => QURAN_SURAHS.map((s) => ({ label: `${s.number}. ${s.name}`, value: s.name })),
+        []
+    );
+
+    const getMaxAyahs = (surahName: string) => {
+        const found = QURAN_SURAHS.find(
+            (s) => s.name.toLowerCase() === surahName.toLowerCase()
+        );
+        return found ? found.totalAayahs : 286;
+    };
+
+    const getSurahNumber = (surahName: string) => {
+        const found = QURAN_SURAHS.find(
+            (s) => s.name.toLowerCase() === surahName.toLowerCase()
+        );
+        return found ? found.number : 0;
+    };
 
     const addSlot = () => {
         setSchedules([...schedules, { dayOfWeek: "monday", startTimeStr: "09:00", endTimeStr: "17:00", googleMeetLink: "", mode: "online" }]);
@@ -36,10 +63,41 @@ export default function TutorOnboardingForm({ userId }: { userId: string }) {
 
         const formData = new FormData(e.currentTarget);
 
+        const startAyahNum = Number(startAyah);
+        const endAyahNum = Number(endAyah);
+
+        if (!startSurah || !endSurah || !startAyahNum || startAyahNum < 1 || !endAyahNum || endAyahNum < 1) {
+            setError("Please select both a starting and ending Surah and Ayah for your memorization range.");
+            setLoading(false);
+            return;
+        }
+
+        const startSurahNum = getSurahNumber(startSurah);
+        const endSurahNum = getSurahNumber(endSurah);
+
+        if (
+            startSurahNum > endSurahNum ||
+            (startSurahNum === endSurahNum && startAyahNum > endAyahNum)
+        ) {
+            setError("Ending memorization position cannot be before starting position.");
+            setLoading(false);
+            return;
+        }
+
         const payload = {
             userId,
             gender: formData.get("gender") as "male" | "female",
             maximumStudents: formData.get("maximumStudents") ? Number(formData.get("maximumStudents")) : 5,
+            memorizationRange: {
+                start: {
+                    surah: startSurah,
+                    ayah: startAyahNum,
+                },
+                end: {
+                    surah: endSurah,
+                    ayah: endAyahNum,
+                },
+            },
             schedules,
         };
 
@@ -58,7 +116,7 @@ export default function TutorOnboardingForm({ userId }: { userId: string }) {
             <div>
                 <h2 className="text-xl sm:text-2xl font-bold text-emerald-950">Tutor Onboarding</h2>
                 <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                    Set up your gender profile, capacity limits, and general weekly availability windows.
+                    Set up your gender profile, memorization range, capacity limits, and general weekly availability windows.
                 </p>
             </div>
 
@@ -101,8 +159,95 @@ export default function TutorOnboardingForm({ userId }: { userId: string }) {
                     </div>
                 </div>
 
+                {/* Memorization Range Section */}
+                <div className="space-y-3 pt-2 border-t border-emerald-900/10">
+                    <div>
+                        <label className="block text-xs font-bold text-emerald-950 uppercase tracking-wider">
+                            Memorization Range (Hifz / Tahfeedh) *
+                        </label>
+                        <p className="text-[11px] text-gray-500 mt-0.5">
+                            Specify the range of the Qur&apos;an you have memorized and can teach.
+                        </p>
+                    </div>
+
+                    {/* Start Surah & Ayah */}
+                    <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/30 space-y-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-900">
+                            Start Position
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div className="sm:col-span-2">
+                                <label className="block text-[11px] text-slate-600 mb-1">Start Surah</label>
+                                <SearchableSelect
+                                    options={surahOptions}
+                                    value={startSurah}
+                                    onChange={(val) => {
+                                        setStartSurah(val);
+                                        setStartAyah(1);
+                                    }}
+                                    placeholder="Select Start Surah"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[11px] text-slate-600 mb-1">
+                                    Start Ayah (Max {getMaxAyahs(startSurah)})
+                                </label>
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={getMaxAyahs(startSurah)}
+                                    value={startAyah}
+                                    onChange={(e) =>
+                                        setStartAyah(e.target.value === "" ? "" : Number(e.target.value))
+                                    }
+                                    required
+                                    className="w-full px-3 py-2 border border-emerald-900/20 rounded-lg text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-800/20"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* End Surah & Ayah */}
+                    <div className="p-3.5 rounded-xl border border-emerald-100 bg-emerald-50/30 space-y-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-900">
+                            End Position
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div className="sm:col-span-2">
+                                <label className="block text-[11px] text-slate-600 mb-1">End Surah</label>
+                                <SearchableSelect
+                                    options={surahOptions}
+                                    value={endSurah}
+                                    onChange={(val) => {
+                                        setEndSurah(val);
+                                        const maxA = getMaxAyahs(val);
+                                        setEndAyah(maxA);
+                                    }}
+                                    placeholder="Select End Surah"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-[11px] text-slate-600 mb-1">
+                                    End Ayah (Max {getMaxAyahs(endSurah)})
+                                </label>
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={getMaxAyahs(endSurah)}
+                                    value={endAyah}
+                                    onChange={(e) =>
+                                        setEndAyah(e.target.value === "" ? "" : Number(e.target.value))
+                                    }
+                                    required
+                                    className="w-full px-3 py-2 border border-emerald-900/20 rounded-lg text-xs bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-800/20"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {/* Weekly Availability Section */}
-                <div className="space-y-3 pt-2">
+                <div className="space-y-3 pt-2 border-t border-emerald-900/10">
                     <label className="block text-xs font-bold text-emerald-950 uppercase tracking-wider">
                         Set Your Schedules
                     </label>
