@@ -1,5 +1,7 @@
 import Link from "next/link";
 import connectDB from "@/lib/db";
+import "@/models/user.model";
+import "@/models/tutor.model";
 import Student from "@/models/student.model";
 import TutorGroup from "@/models/tutorGroup.model";
 import { UserCheck, ShieldAlert, ArrowRight } from "lucide-react";
@@ -19,7 +21,11 @@ export default async function AssignmentsPage() {
   await connectDB();
 
   const [unassignedStudents, activeGroups] = await Promise.all([
-    Student.find({ tutor: null }).populate("user", "name").lean(),
+    Student.find({
+      $or: [{ tutor: null }, { tutor: { $exists: false } }],
+    })
+      .populate("user", "name")
+      .lean(),
     TutorGroup.find({ isActive: true }).populate("students").lean(),
   ]);
 
@@ -34,12 +40,20 @@ export default async function AssignmentsPage() {
             Manual student placement and group reassignments.
           </p>
         </div>
-        <Link
-          href="/admin/assignments/batch"
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
-        >
-          Launch Auto-Assign Center
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/assignments/bulk"
+            className="bg-zinc-900 hover:bg-zinc-800 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
+          >
+            Bulk Tutor Assignment
+          </Link>
+          <Link
+            href="/admin/assignments/batch"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
+          >
+            Launch Auto-Assign Center
+          </Link>
+        </div>
       </div>
 
       <div className="grid print:hidden grid-cols-1 lg:grid-cols-2 gap-8">
@@ -114,7 +128,7 @@ export default async function AssignmentsPage() {
         </div>
       </div>
 
-      <AssignmentTableView  />
+      <AssignmentTableView />
     </div>
   );
 }
