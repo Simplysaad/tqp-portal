@@ -1,8 +1,10 @@
 "use server";
 
 import connectDB from "@/lib/db";
-import Schedule, { IScheduleDocument } from "@/models/schedule.model";
-import Student, { IStudent, IStudentDocument } from "@/models/student.model";
+import "@/models/user.model";
+import Schedule from "@/models/schedule.model";
+import Student, { IStudentDocument } from "@/models/student.model";
+import Tutor from "@/models/tutor.model";
 import TutorGroup from "@/models/tutorGroup.model";
 import { IUser } from "@/models/user.model";
 import { revalidatePath } from "next/cache";
@@ -49,16 +51,299 @@ export interface AutoAssignActionResult {
   };
 }
 
+export interface ManualAssignmentStudentInfo {
+  _id: string;
+  name: string;
+  email: string;
+  gender: string;
+  program: string;
+  preferredTime?: string;
+  currentMemorizationLabel: string;
+}
+
+export interface ManualAssignmentTutorRow {
+  tutorId: string;
+  groupId: string;
+  groupName: string;
+  name: string;
+  email: string;
+  gender: string;
+  surahFrom: string;
+  surahTo: string;
+  memorizationRangeLabel: string;
+  assignedCount: number;
+  maxCapacity: number;
+  schedulesSummary: string;
+  assignedStudents: ManualAssignmentStudentInfo[];
+}
+
+export interface ManualBulkAssignmentData {
+  tutors: ManualAssignmentTutorRow[];
+  unassignedStudents: ManualAssignmentStudentInfo[];
+  totalStudentsCount: number;
+}
+
 export async function getUnassignedStudentIds(): Promise<string[]> {
   await connectDB();
-  const unassignedStudents = await Student.find({ tutor: null }, "_id").lean();
+  const unassignedStudents = await Student.find(
+    { $or: [{ tutor: null }, { tutor: { $exists: false } }] },
+    "_id",
+  ).lean();
   return unassignedStudents.map((s) => s._id.toString());
 }
 
 export async function getUnassignedStudents(): Promise<IStudentDocument[]> {
   await connectDB();
-  const unassignedStudents = await Student.find({ tutor: null }, "_id").lean();
-  return unassignedStudents;
+  const unassignedStudents = await Student.find({
+    $or: [{ tutor: null }, { tutor: { $exists: false } }],
+  }).lean();
+  return JSON.parse(JSON.stringify(unassignedStudents));
+}
+
+function formatStudentProgressLabel(student: any): string {
+  const mem = student?.currentMemorization;
+  const pos = student?.currentPosition;
+
+  if (mem?.surah) {
+    const ayahPart = mem.aayah ? ` (Ayah ${mem.aayah})` : "";
+    const juzPart = mem.juz ? ` • Juz ${mem.juz}` : "";
+    return `${mem.surah}${ayahPart}${juzPart}`;
+  }
+
+  if (pos?.chapter) {
+    const pagePart = pos.page ? ` (Page ${pos.page})` : "";
+    const secPart = pos.section ? ` • ${pos.section}` : "";
+    return `${pos.chapter}${pagePart}${secPart}`;
+  }
+
+  if (mem?.juz) {
+    return `Juz ${mem.juz}`;
+  }
+
+  return "Not set";
+}
+
+function formatTimeCategory(startTime: number): string {
+  if (startTime >= 0 && startTime < 720) return "Morning";
+  if (startTime >= 720 && startTime < 1020) return "Afternoon";
+  return "Night";
+}
+
+export async function getManualBulkAssignmentData(): Promise<{
+  success: boolean;
+  data?: ManualBulkAssignmentData;
+  message?: string;
+}> {
+  try {
+    await connectDB();
+
+    const [tutorsRaw, groupsRaw, studentsRaw] = await Promise.all([
+      Tutor.find({ isActive: { $ne: false } })
+        .populate({ path: "user", select: "name email" })
+        .lean(),
+      TutorGroup.find({ isActive: { $ne: false } })
+        .populate({
+          path: "tutor",
+          populate: { path: "user", select: "name email" },
+        })
+        .populate({
+          path: "students",
+          populate: { path: "user", select: "name email" },
+        })
+        .populate({
+          path: "schedules",
+          model: Schedule,
+        })
+        .sort({ createdAt: -1 })
+        .lean(),
+      Student.find({})
+        .populate({ path: "user", select: "name email" })
+        .lean(),
+    ]);
+
+    const groupByTutorId = new Map<string, any>();
+    for (const grp of groupsRaw as any[]) {
+      const tId = (grp.tutor?._id || grp.tutor)?.toString();
+      if (tId && !groupByTutorId.has(tId)) {
+        groupByTutorId.set(tId, grp);
+      }
+    }
+
+    const assignedStudentIds = new Set<string>();
+    const tutorRows: ManualAssignmentTutorRow[] = [];
+
+    for (const tutor of tutorsRaw as any[]) {
+      const tutorIdStr = tutor._id.toString();
+      const matchedGroup = groupByTutorId.get(tutorIdStr);
+
+      const groupStudents: ManualAssignmentStudentInfo[] = (
+        matchedGroup?.students || []
+      ).map((stu: any) => {
+        const sId = (stu._id || stu).toString();
+        assignedStudentIds.add(sId);
+        return {
+          _id: sId,
+          name: stu.user?.name || stu.name || "Unknown Student",
+          email: stu.user?.email || stu.email || "N/A",
+          gender: stu.gender || "N/A",
+          program: stu.program || "quran",
+          preferredTime: stu.preferredTime,
+          currentMemorizationLabel: formatStudentProgressLabel(stu),
+        };
+      });
+
+      const startSurah = tutor.memorizationRange?.start?.surah || "";
+      const startAyah = tutor.memorizationRange?.start?.ayah;
+      const endSurah = tutor.memorizationRange?.end?.surah || "";
+      const endAyah = tutor.memorizationRange?.end?.ayah;
+
+      const surahFrom = startSurah
+        ? `${startSurah}${startAyah ? ` (${startAyah})` : ""}`
+        : "Not set";
+      const surahTo = endSurah
+        ? `${endSurah}${endAyah ? ` (${endAyah})` : ""}`
+        : "Not set";
+
+      const maxCapacity =
+        matchedGroup?.rules?.maxCapacity ?? tutor.maximumStudents ?? 5;
+
+      const schedulesSummary =
+        matchedGroup?.schedules && matchedGroup.schedules.length > 0
+          ? matchedGroup.schedules
+              .map((s: any) => {
+                const day = s.dayOfWeek || s.day || "";
+                const time =
+                  s.startTime !== undefined
+                    ? formatTimeCategory(s.startTime)
+                    : "";
+                return `${day}${time ? ` (${time})` : ""}`;
+              })
+              .filter(Boolean)
+              .join(", ")
+          : "No schedule set";
+
+      tutorRows.push({
+        tutorId: tutorIdStr,
+        groupId: matchedGroup?._id?.toString() || "",
+        groupName:
+          matchedGroup?.name ||
+          `Group ${
+            matchedGroup?._id?.toString().slice(-4) || tutorIdStr.slice(-4)
+          }`,
+        name: tutor.user?.name || "Unnamed Tutor",
+        email: tutor.user?.email || "N/A",
+        gender: tutor.gender || "N/A",
+        surahFrom,
+        surahTo,
+        memorizationRangeLabel: `${surahFrom} → ${surahTo}`,
+        assignedCount: groupStudents.length,
+        maxCapacity,
+        schedulesSummary,
+        assignedStudents: groupStudents,
+      });
+    }
+
+    // Also include any active TutorGroups whose tutor wasn't matched above
+    for (const grp of groupsRaw as any[]) {
+      const tId = (grp.tutor?._id || grp.tutor)?.toString();
+      const alreadyIncluded = tutorRows.some(
+        (row) =>
+          (tId && row.tutorId === tId) ||
+          (grp._id && row.groupId === grp._id.toString()),
+      );
+      if (alreadyIncluded) continue;
+
+      const groupStudents: ManualAssignmentStudentInfo[] = (
+        grp.students || []
+      ).map((stu: any) => {
+        const sId = (stu._id || stu).toString();
+        assignedStudentIds.add(sId);
+        return {
+          _id: sId,
+          name: stu.user?.name || stu.name || "Unknown Student",
+          email: stu.user?.email || stu.email || "N/A",
+          gender: stu.gender || "N/A",
+          program: stu.program || "quran",
+          preferredTime: stu.preferredTime,
+          currentMemorizationLabel: formatStudentProgressLabel(stu),
+        };
+      });
+
+      const tutorDoc = grp.tutor || {};
+      const startSurah = tutorDoc.memorizationRange?.start?.surah || "";
+      const startAyah = tutorDoc.memorizationRange?.start?.ayah;
+      const endSurah = tutorDoc.memorizationRange?.end?.surah || "";
+      const endAyah = tutorDoc.memorizationRange?.end?.ayah;
+
+      const surahFrom = startSurah
+        ? `${startSurah}${startAyah ? ` (${startAyah})` : ""}`
+        : "Not set";
+      const surahTo = endSurah
+        ? `${endSurah}${endAyah ? ` (${endAyah})` : ""}`
+        : "Not set";
+
+      tutorRows.push({
+        tutorId: tId || "",
+        groupId: grp._id.toString(),
+        groupName: grp.name || `Group ${grp._id.toString().slice(-4)}`,
+        name: tutorDoc.user?.name || tutorDoc.name || "Unnamed Tutor",
+        email: tutorDoc.user?.email || "N/A",
+        gender: tutorDoc.gender || "N/A",
+        surahFrom,
+        surahTo,
+        memorizationRangeLabel: `${surahFrom} → ${surahTo}`,
+        assignedCount: groupStudents.length,
+        maxCapacity: grp.rules?.maxCapacity ?? tutorDoc.maximumStudents ?? 5,
+        schedulesSummary:
+          grp.schedules && grp.schedules.length > 0
+            ? grp.schedules
+                .map((s: any) => {
+                  const day = s.dayOfWeek || s.day || "";
+                  const time =
+                    s.startTime !== undefined
+                      ? formatTimeCategory(s.startTime)
+                      : "";
+                  return `${day}${time ? ` (${time})` : ""}`;
+                })
+                .filter(Boolean)
+                .join(", ")
+            : "No schedule set",
+        assignedStudents: groupStudents,
+      });
+    }
+
+    const unassignedStudents: ManualAssignmentStudentInfo[] = (studentsRaw as any[])
+      .filter((stu) => {
+        const sId = stu._id.toString();
+        return !assignedStudentIds.has(sId) && !stu.tutor;
+      })
+      .map((stu) => ({
+        _id: stu._id.toString(),
+        name: stu.user?.name || "Unnamed Student",
+        email: stu.user?.email || "N/A",
+        gender: stu.gender || "N/A",
+        program: stu.program || "quran",
+        preferredTime: stu.preferredTime,
+        currentMemorizationLabel: formatStudentProgressLabel(stu),
+      }));
+
+    return {
+      success: true,
+      data: JSON.parse(
+        JSON.stringify({
+          tutors: tutorRows,
+          unassignedStudents,
+          totalStudentsCount: studentsRaw.length,
+        }),
+      ),
+    };
+  } catch (error: any) {
+    console.error("Error in getManualBulkAssignmentData:", error);
+    return {
+      success: false,
+      message: error.message || "Failed to load bulk assignment data.",
+    };
+  }
 }
 
 export async function assignStudentToTutor(
@@ -70,7 +355,6 @@ export async function assignStudentToTutor(
   try {
     await connectDB();
 
-    // 1. Fetch both resources
     const [tutorGroup, student] = await Promise.all([
       TutorGroup.findById(tutorGroupId),
       Student.findById(studentId),
@@ -91,7 +375,6 @@ export async function assignStudentToTutor(
       return { success: false, message: "Student record not found." };
     }
 
-    // 2. Check if student is already in this specific target group
     const isAlreadyAssigned = tutorGroup.students.some(
       (id: any) => id.toString() === studentId,
     );
@@ -102,8 +385,6 @@ export async function assignStudentToTutor(
       };
     }
 
-    // 3. Rule Check: Maximum Capacity
-    // Note: If the student is being moved from an existing group, capacity in the TARGET group must still be checked.
     const currentCount = tutorGroup.students.length;
     const maxCapacity = tutorGroup.rules?.maxCapacity ?? 5;
 
@@ -114,7 +395,6 @@ export async function assignStudentToTutor(
       };
     }
 
-    // 4. Rule Check: Gender Restriction (Female Only)
     if (tutorGroup.rules?.femaleOnly) {
       const isFemale = student.gender?.toLowerCase() === "female";
       if (!isFemale) {
@@ -126,7 +406,6 @@ export async function assignStudentToTutor(
       }
     }
 
-    // 5. Rule Check: Memorization Range Compliance
     const groupRange = tutorGroup.rules?.memorizationRange;
     const studentJuz = Number(student.currentMemorization?.juz);
 
@@ -142,18 +421,15 @@ export async function assignStudentToTutor(
       }
     }
 
-    // 6. Execute Reassignment in a Transaction
     session = await mongoose.startSession();
     session.startTransaction();
 
-    // Step A: Remove student from any previously assigned tutor groups
     await TutorGroup.updateMany(
       { students: studentId },
       { $pull: { students: studentId } },
       { session },
     );
 
-    // Step B: Atomic assignment to target group with capacity re-verification
     const updatedGroup = await TutorGroup.findOneAndUpdate(
       {
         _id: tutorGroupId,
@@ -174,7 +450,6 @@ export async function assignStudentToTutor(
       };
     }
 
-    // Step C: Update student's assigned tutor reference
     await Student.updateOne(
       { _id: studentId },
       { $set: { tutor: updatedGroup.tutor } },
@@ -183,7 +458,6 @@ export async function assignStudentToTutor(
 
     await session.commitTransaction();
 
-    // 7. Revalidate dashboard routes
     revalidatePath("/admin/dashboard");
     revalidatePath("/admin/assignments");
 
@@ -215,7 +489,6 @@ export async function assignStudentsToTutor(
   try {
     await connectDB();
 
-    // 1. Validate inputs
     if (!studentIds || studentIds.length === 0) {
       return {
         success: false,
@@ -229,8 +502,31 @@ export async function assignStudentsToTutor(
       };
     }
 
-    // 2. Fetch the TutorGroup
-    const tutorGroup = await TutorGroup.findById(tutorGroupId);
+    let tutorGroup = await TutorGroup.findById(tutorGroupId);
+
+    // If a tutorId was passed instead of a TutorGroup _id, find or create their active group
+    if (!tutorGroup && mongoose.Types.ObjectId.isValid(tutorGroupId)) {
+      tutorGroup = await TutorGroup.findOne({
+        tutor: tutorGroupId,
+        isActive: { $ne: false },
+      });
+
+      if (!tutorGroup) {
+        const tutorDoc = await Tutor.findById(tutorGroupId);
+        if (tutorDoc) {
+          tutorGroup = await TutorGroup.create({
+            tutor: tutorDoc._id,
+            students: [],
+            schedules: [],
+            isActive: true,
+            rules: {
+              femaleOnly: tutorDoc.gender === "female",
+              maxCapacity: tutorDoc.maximumStudents ?? 5,
+            },
+          });
+        }
+      }
+    }
 
     if (!tutorGroup) {
       return {
@@ -258,17 +554,16 @@ export async function assignStudentsToTutor(
       };
     }
 
+    const targetGroupId = tutorGroup._id;
     const rules = tutorGroup.rules;
     const maxCapacity = rules?.maxCapacity ?? 5;
     const isFemaleOnly = rules?.femaleOnly ?? false;
     const groupRange = rules?.memorizationRange;
 
-    // Track currently assigned student IDs in memory
     const currentlyAssignedIds = new Set<string>(
       tutorGroup.students.map((id) => id.toString()),
     );
 
-    // EARLY EXIT OPTIMIZATION: Check capacity before making any DB calls for students
     if (currentlyAssignedIds.size >= maxCapacity) {
       return {
         success: false,
@@ -286,9 +581,7 @@ export async function assignStudentsToTutor(
       };
     }
 
-    // 3. Batch fetch candidate students
     const students = await Student.find({ _id: { $in: studentIds } }).lean();
-
     const studentMap = new Map<string, any>(
       students.map((std: any) => [std._id.toString(), std]),
     );
@@ -296,13 +589,10 @@ export async function assignStudentsToTutor(
     const assignmentResults: StudentAssignmentResult[] = [];
     let assignedCount = 0;
 
-    // 4. Sequential assignment loop
     for (let i = 0; i < studentIds.length; i++) {
       const studentId = studentIds[i];
 
-      // OPTIMIZATION: Stop loop immediately when group is full
       if (currentlyAssignedIds.size >= maxCapacity) {
-        // Mark all remaining unprocessed students as capacity reached
         for (let j = i; j < studentIds.length; j++) {
           assignmentResults.push({
             studentId: studentIds[j],
@@ -310,12 +600,11 @@ export async function assignStudentsToTutor(
             reason: `Group reached max capacity limit (${currentlyAssignedIds.size}/${maxCapacity}).`,
           });
         }
-        break; // Stop evaluating further students
+        break;
       }
 
       const student = studentMap.get(studentId);
 
-      // Rule Check: Student Existence
       if (!student) {
         assignmentResults.push({
           studentId,
@@ -325,7 +614,6 @@ export async function assignStudentsToTutor(
         continue;
       }
 
-      // Rule Check: Already Assigned
       if (currentlyAssignedIds.has(studentId)) {
         assignmentResults.push({
           studentId,
@@ -335,7 +623,6 @@ export async function assignStudentsToTutor(
         continue;
       }
 
-      // Rule Check: Gender Restriction
       if (isFemaleOnly && student.gender?.toLowerCase() !== "female") {
         assignmentResults.push({
           studentId,
@@ -345,7 +632,6 @@ export async function assignStudentsToTutor(
         continue;
       }
 
-      // Rule Check: Memorization Range
       const studentJuz = student.currentMemorization?.juz;
 
       if (groupRange?.start?.juz && groupRange?.end?.juz && studentJuz) {
@@ -362,10 +648,9 @@ export async function assignStudentsToTutor(
         }
       }
 
-      // 5. Atomic Update
       const updatedGroup = await TutorGroup.findOneAndUpdate(
         {
-          _id: tutorGroupId,
+          _id: targetGroupId,
           students: { $ne: studentId },
           $expr: { $lt: [{ $size: "$students" }, maxCapacity] },
         },
@@ -397,7 +682,6 @@ export async function assignStudentsToTutor(
       }
     }
 
-    // 6. Revalidate cache
     revalidatePath("/admin/dashboard");
     revalidatePath("/admin/assignments");
 
@@ -446,7 +730,6 @@ export async function autoAssignStudentsToTutorGroups(
       };
     }
 
-    // 1. Fetch candidate students
     const students = await Student.find({ _id: { $in: studentIds } })
       .populate("user", "name email")
       .lean();
@@ -464,7 +747,6 @@ export async function autoAssignStudentsToTutorGroups(
       };
     }
 
-    // 2. Fetch active TutorGroups with populated schedules array
     const activeGroups = await TutorGroup.find({ isActive: true })
       .populate("schedules")
       .lean();
@@ -482,7 +764,6 @@ export async function autoAssignStudentsToTutorGroups(
       };
     }
 
-    // 3. Track group state in memory
     const groupStateMap = new Map<
       string,
       {
@@ -516,16 +797,14 @@ export async function autoAssignStudentsToTutorGroups(
     const results: AutoAssignStudentResult[] = [];
     let assignedCount = 0;
 
-    // Helper: Convert startTime (minutes from midnight 0-1439) into time category
     const getTimeCategory = (
       startTime: number,
     ): "morning" | "afternoon" | "night" => {
-      if (startTime >= 0 && startTime < 720) return "morning"; // 00:00 - 11:59
-      if (startTime >= 720 && startTime < 1020) return "afternoon"; // 12:00 - 16:59
-      return "night"; // 17:00 - 23:59
+      if (startTime >= 0 && startTime < 720) return "morning";
+      if (startTime >= 720 && startTime < 1020) return "afternoon";
+      return "night";
     };
 
-    // Helper: Calculate schedule match ratio and check if preferredTime matches majority of schedules
     const evaluateScheduleMatch = (
       preferredTime: "morning" | "afternoon" | "night" | undefined,
       schedules: any[] = [],
@@ -546,12 +825,11 @@ export async function autoAssignStudentsToTutorGroups(
 
       const matchRatio = matchCount / schedules.length;
       return {
-        isMajority: matchRatio > 0.5, // Strictly majority (> 50%)
+        isMajority: matchRatio > 0.5,
         matchRatio,
       };
     };
 
-    // Helper: Rule complexity score
     const getRuleComplexityScore = (groupState: any) => {
       let score = 0;
       if (groupState.femaleOnly) score += 1;
@@ -567,7 +845,6 @@ export async function autoAssignStudentsToTutorGroups(
       return score;
     };
 
-    // Helper: Check memorization range
     const matchesMemorizationRange = (
       studentJuz: number | undefined,
       groupRange: any,
@@ -580,7 +857,6 @@ export async function autoAssignStudentsToTutorGroups(
       return studentJuz >= minJuz && studentJuz <= maxJuz;
     };
 
-    // 4. Sequential assignment loop
     for (const studentId of studentIds) {
       const student = students.find((s: any) => s._id.toString() === studentId);
 
@@ -638,7 +914,6 @@ export async function autoAssignStudentsToTutorGroups(
           continue;
         }
 
-        // Check majority schedule preference
         const { isMajority, matchRatio } = evaluateScheduleMatch(
           preferredTime,
           groupState.schedules,
@@ -651,21 +926,14 @@ export async function autoAssignStudentsToTutorGroups(
           continue;
         }
 
-        // --- Calculate Priority Score ---
         let priorityScore = 0;
 
-        // Priority 1: Female-only alignment (+1000 pts)
         if (isFemale && groupState.femaleOnly) {
           priorityScore += 1000;
         }
 
-        // Priority 2: Schedule alignment strength (Up to +500 pts based on exact match ratio)
         priorityScore += Math.round(matchRatio * 500);
-
-        // Priority 3: Higher capacity vacancy (+10 pts per open slot)
         priorityScore += availableSlots * 10;
-
-        // Priority 4: Less restrictive rules (-5 pts per rule)
         priorityScore -= getRuleComplexityScore(groupState) * 5;
 
         eligibleGroups.push({ groupId, score: priorityScore });
@@ -691,7 +959,6 @@ export async function autoAssignStudentsToTutorGroups(
       const targetGroupId = eligibleGroups[0].groupId;
       const targetGroupState = groupStateMap.get(targetGroupId)!;
 
-      // 5. Atomic MongoDB Update
       const updatedGroup = await TutorGroup.findOneAndUpdate(
         {
           _id: targetGroupId,
@@ -736,7 +1003,6 @@ export async function autoAssignStudentsToTutorGroups(
       }
     }
 
-    // 6. Cache revalidation
     revalidatePath("/admin/dashboard");
     revalidatePath("/admin/assignments");
 
@@ -746,8 +1012,6 @@ export async function autoAssignStudentsToTutorGroups(
       unassignedCount: studentIds.length - assignedCount,
       results,
     };
-
-    console.log("summary", summary);
 
     return {
       success: assignedCount > 0,
@@ -775,8 +1039,8 @@ export interface AssignmentTableRow {
   groupName: string;
   tutorName: string;
   tutorEmail: string;
-  capacity: string; // e.g. "4 / 5"
-  schedulesSummary: string; // e.g. "Mon, Wed (Morning)"
+  capacity: string;
+  schedulesSummary: string;
   students: Array<{
     id: string;
     name: string;
@@ -795,7 +1059,6 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
   try {
     await connectDB();
 
-    // Fetch tutor groups and populate tutor, students (and user accounts), and schedules
     const groups = await TutorGroup.find({
       students: { $exists: true, $not: { $size: 0 } },
     })
@@ -815,17 +1078,14 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
       .lean();
 
     const formattedData: AssignmentTableRow[] = groups.map((group: any) => {
-      // 1. Format Tutor Information
       const tutorName =
         group.tutor?.user?.name || group.tutor?.name || "Unassigned";
       const tutorEmail = group.tutor?.user?.email || "N/A";
 
-      // 2. Format Capacity
       const maxCapacity = group.rules?.maxCapacity ?? 5;
       const currentCount = group.students?.length || 0;
       const capacity = `${currentCount} / ${maxCapacity}`;
 
-      // 3. Summarize Schedules
       const schedulesSummary =
         group.schedules && group.schedules.length > 0
           ? group.schedules
@@ -841,14 +1101,12 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
               .join(", ")
           : "No schedule set";
 
-      // 4. Format Enrolled Students List
       const students = (group.students || []).map((student: any) => ({
         id: student._id.toString(),
         name: student.user?.name || "Unknown",
         email: student.user?.email || "N/A",
         gender: student.gender || "N/A",
         juz: student.currentMemorization?.juz,
-        position: student.currentPosition?.chapter,
         preferredTime: student.preferredTime,
       }));
 
@@ -875,11 +1133,4 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
       message: error.message || "Failed to retrieve assignment data.",
     };
   }
-}
-
-// Helper: Maps schedule startTime minutes to time category label
-function formatTimeCategory(startTime: number): string {
-  if (startTime >= 0 && startTime < 720) return "Morning";
-  if (startTime >= 720 && startTime < 1020) return "Afternoon";
-  return "Night";
 }
