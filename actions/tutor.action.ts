@@ -3,12 +3,11 @@
 import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
 import connectDB from "@/lib/db";
-import Tutor, { timeToMinutes } from "@/models/tutor.model";
+import Tutor, { ITutorMemorizationRange } from "@/models/tutor.model";
 import Schedule, {
     DayOfWeek,
     ScheduleMode,
     IScheduleDocument,
-    ISchedule
 } from "@/models/schedule.model";
 import { getSession } from "./user.action";
 import Student from "@/models/student.model";
@@ -19,6 +18,7 @@ export interface CompleteTutorOnboardingInput {
     userId: string;
     gender: "male" | "female";
     maximumStudents?: number;
+    memorizationRange: ITutorMemorizationRange;
     schedules: CreateScheduleInput[];
 }
 
@@ -54,62 +54,78 @@ export interface CreateScheduleInput {
 export async function completeTutorOnboarding(
     data: CompleteTutorOnboardingInput
 ) {
-    /**
-     * Onboarding process
-     * create tutor info : user, gender,
-     * create tutorGroup: tutorId, rules.maxCapacity,
-     * create schedules:
-     *
-     */
-
     try {
         await connectDB();
 
-        // Convert string userId to ObjectId
         const currentUser = await getSession();
+        if (!currentUser) {
+            return { success: false, message: "Unauthorized" };
+        }
 
-        const { id: userId } = currentUser;
+        const userId = currentUser.id || currentUser.userId || data.userId;
+        if (!userId) {
+            return { success: false, message: "User ID is required." };
+        }
 
-        // Cast userId string to ObjectId for clean Mongoose querying
+        const startSurah = data.memorizationRange?.start?.surah?.trim();
+        const startAyah = Number(data.memorizationRange?.start?.ayah);
+        const endSurah = data.memorizationRange?.end?.surah?.trim();
+        const endAyah = Number(data.memorizationRange?.end?.ayah);
+
+        if (!startSurah || !endSurah || !startAyah || startAyah < 1 || !endAyah || endAyah < 1) {
+            return {
+                success: false,
+                message: "Please provide a valid start and end Surah and Ayah for your memorization range.",
+            };
+        }
+
+        const formattedRange: ITutorMemorizationRange = {
+            start: { surah: startSurah, ayah: startAyah },
+            end: { surah: endSurah, ayah: endAyah },
+        };
+
         const userObjectId = new mongoose.Types.ObjectId(userId);
+        const maxStudents = data.maximumStudents ?? 5;
 
         const tutor = await Tutor.findOneAndUpdate(
             { user: userObjectId },
             {
+                $set: {
+                    gender: data.gender,
+                    maximumStudents: maxStudents,
+                    memorizationRange: formattedRange,
+                },
                 $setOnInsert: {
                     user: userObjectId,
-                    gender: data.gender,
-                    maximumStudents: data.maximumStudents
-                }
+                },
             },
             {
                 upsert: true,
                 new: true,
-                setDefaultsOnInsert: true
+                setDefaultsOnInsert: true,
             }
         );
 
-        // Now create schedules
-        const formattedSchedules = data.schedules.map(schedule => ({
+        // Create schedules
+        const formattedSchedules = data.schedules.map((schedule) => ({
             ...schedule,
             tutor: tutor._id,
             startTime: timeStringToMinutes(schedule.startTimeStr),
-            endTime: timeStringToMinutes(schedule.endTimeStr)
+            endTime: timeStringToMinutes(schedule.endTimeStr),
         }));
 
         const createdSchedules = await Schedule.insertMany(formattedSchedules);
 
         // Create TutorGroup
+        const scheduleIds = createdSchedules.map((s) => s._id);
 
-        let schedules = createdSchedules.map(s => s._id);
-
-        const tutorGroup = await TutorGroup.create({
+        await TutorGroup.create({
             tutor: tutor._id,
-            schedules,
+            schedules: scheduleIds,
             rules: {
                 femaleOnly: data.gender === "female",
-                maxCapacity: data.maximumStudents
-            }
+                maxCapacity: maxStudents,
+            },
         });
 
         revalidatePath("/dashboard");
@@ -117,7 +133,7 @@ export async function completeTutorOnboarding(
     } catch (error: any) {
         return {
             success: false,
-            message: error.message || "Failed to create tutor profile."
+            message: error.message || "Failed to create tutor profile.",
         };
     }
 }
@@ -163,7 +179,7 @@ export async function createSchedule(data: CreateScheduleInput) {
     } else {
         return {
             success: false,
-            error: "Insufficient role to create schedule"
+            error: "Insufficient role to create schedule",
         };
     }
 
@@ -173,13 +189,13 @@ export async function createSchedule(data: CreateScheduleInput) {
         dayOfWeek: data.dayOfWeek,
         status: "active",
         startTime: { $lt: data.endTime },
-        endTime: { $gt: data.startTime }
+        endTime: { $gt: data.startTime },
     });
 
     if (existingOverlap) {
         return {
             success: false,
-            error: `Tutor already has an active schedule overlapping on ${data.dayOfWeek}.`
+            error: `Tutor already has an active schedule overlapping on ${data.dayOfWeek}.`,
         };
     }
 
@@ -190,7 +206,7 @@ export async function createSchedule(data: CreateScheduleInput) {
         endTime: data.endTime,
         mode: data.mode || "online",
         googleMeetLink: data.googleMeetLink,
-        status: "active"
+        status: "active",
     });
 
     const tutorGroup = await TutorGroup.findOne({ tutor: tutorId });
@@ -223,14 +239,14 @@ export async function updateSchedule(data: UpdateScheduleInput) {
     }
 
     // 2. Identify and authorize tutor ownership
-    let targetTutorId = existingSchedule.tutor.toString();
+    const targetTutorId = existingSchedule.tutor.toString();
 
     if (session.role === "tutor") {
         const tutor = await Tutor.findOne({ user: session.id });
         if (!tutor || tutor._id.toString() !== targetTutorId) {
             return {
                 success: false,
-                error: "Unauthorized to modify this schedule"
+                error: "Unauthorized to modify this schedule",
             };
         }
     }
@@ -246,15 +262,15 @@ export async function updateSchedule(data: UpdateScheduleInput) {
             { endTime: { $gt: data.startTime, $lte: data.endTime } },
             {
                 startTime: { $lte: data.startTime },
-                endTime: { $gte: data.endTime }
-            }
-        ]
+                endTime: { $gte: data.endTime },
+            },
+        ],
     });
 
     if (existingOverlap) {
         return {
             success: false,
-            error: `Schedule overlaps with another existing slot on ${data.dayOfWeek}.`
+            error: `Schedule overlaps with another existing slot on ${data.dayOfWeek}.`,
         };
     }
 
@@ -267,7 +283,7 @@ export async function updateSchedule(data: UpdateScheduleInput) {
             endTime: data.endTime,
             mode: data.mode || existingSchedule.mode || "online",
             googleMeetLink:
-                data.googleMeetLink ?? existingSchedule.googleMeetLink
+                data.googleMeetLink ?? existingSchedule.googleMeetLink,
         },
         { new: true }
     );
@@ -275,7 +291,7 @@ export async function updateSchedule(data: UpdateScheduleInput) {
     revalidatePath("/dashboard");
     return {
         success: true,
-        schedule: JSON.parse(JSON.stringify(updatedSchedule))
+        schedule: JSON.parse(JSON.stringify(updatedSchedule)),
     };
 }
 
@@ -312,14 +328,12 @@ export async function deleteSchedule(scheduleId: string) {
         { $pull: { schedules: schedule._id } }
     );
 
-    // 2. Delete schedule (hard delete)
-    // If you want soft delete, replace with: schedule.status = "inactive" and await schedule.save()
+    // 2. Delete schedule
     await Schedule.findByIdAndDelete(scheduleId);
 
     revalidatePath("/dashboard");
     return { success: true };
 }
-
 
 const DAYS_ORDER: DayOfWeek[] = [
     "sunday",
@@ -328,10 +342,8 @@ const DAYS_ORDER: DayOfWeek[] = [
     "wednesday",
     "thursday",
     "friday",
-    "saturday"
+    "saturday",
 ];
-
-
 
 export async function getNearestSchedule(): Promise<
     | { success: true; data: IScheduleDocument }
@@ -352,12 +364,12 @@ export async function getNearestSchedule(): Promise<
         schedules = await Schedule.find({ tutor: tutor._id })
             .populate({
                 path: "tutor",
-                populate: { path: "user", select: "name email" }
+                populate: { path: "user", select: "name email" },
             })
             .lean<IScheduleDocument[]>();
     } else {
         const student = await Student.findOne({
-            user: currentUser.id || currentUser.userId
+            user: currentUser.id || currentUser.userId,
         }).lean();
         if (!student) {
             return { success: false, error: "Student profile not found" };
@@ -365,7 +377,7 @@ export async function getNearestSchedule(): Promise<
         schedules = await Schedule.find({ students: student._id })
             .populate({
                 path: "tutor",
-                populate: { path: "user", select: "name email" }
+                populate: { path: "user", select: "name email" },
             })
             .lean<IScheduleDocument[]>();
     }
@@ -375,23 +387,20 @@ export async function getNearestSchedule(): Promise<
     }
 
     // --- CLEAN TIMEZONE PARSING (Africa/Lagos / UTC+1) ---
-    // Extract current day and time explicitly in target timezone (WAT / UTC+1)
     const now = new Date();
 
-    // Format options in the target timezone
     const timeFormatter = new Intl.DateTimeFormat("en-US", {
         timeZone: "Africa/Lagos",
         hour12: false,
         weekday: "short",
         hour: "numeric",
-        minute: "numeric"
+        minute: "numeric",
     });
 
     const parts = timeFormatter.formatToParts(now);
     const getPart = (type: string) =>
-        parts.find(p => p.type === type)?.value || "";
+        parts.find((p) => p.type === type)?.value || "";
 
-    // Map day name to day index (0 = Sun, 1 = Mon, ..., 6 = Sat)
     const dayMap: Record<string, number> = {
         Sun: 0,
         Mon: 1,
@@ -399,11 +408,11 @@ export async function getNearestSchedule(): Promise<
         Wed: 3,
         Thu: 4,
         Fri: 5,
-        Sat: 6
+        Sat: 6,
     };
 
     const currentDayIndex: number = dayMap[getPart("weekday")];
-    const currentHours: number = parseInt(getPart("hour"), 10) % 24; // Handles 24:00 edge case
+    const currentHours: number = parseInt(getPart("hour"), 10) % 24;
     const currentMins: number = parseInt(getPart("minute"), 10);
 
     const currentMinutes: number = currentHours * 60 + currentMins;
@@ -447,16 +456,12 @@ export async function getNearestSchedule(): Promise<
     if (!nearestSchedule) {
         return {
             success: false,
-            error: "Could not find a valid upcoming schedule."
+            error: "Could not find a valid upcoming schedule.",
         };
     }
 
     return { success: true, data: JSON.parse(JSON.stringify(nearestSchedule)) };
 }
-
-
-
-    
 
 export async function activateNearestSchedule() {
     const result = await getNearestSchedule();
@@ -467,13 +472,12 @@ export async function activateNearestSchedule() {
 
     const nearestSchedule = result.data;
 
-    // 5. Toggle Schedule status directly in DB
     const newStatus =
         nearestSchedule.status === "active" ? "inactive" : "active";
     const updatedSchedule = await Schedule.findByIdAndUpdate(
         nearestSchedule._id,
         { status: newStatus },
-        { new: true } // Returns the updated document
+        { new: true }
     );
 
     revalidatePath("/dashboard");
@@ -482,9 +486,9 @@ export async function activateNearestSchedule() {
     return {
         success: true,
         isActive,
-        data: updatedSchedule,
+        data: JSON.parse(JSON.stringify(updatedSchedule)),
         message: isActive
             ? `Activated schedule for ${nearestSchedule.dayOfWeek}`
-            : `Deactivated schedule for ${nearestSchedule.dayOfWeek}`
+            : `Deactivated schedule for ${nearestSchedule.dayOfWeek}`,
     };
 }
