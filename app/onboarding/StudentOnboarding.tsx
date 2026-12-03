@@ -231,8 +231,8 @@ export default function StudentOnboardingForm({ userId }: { userId: string }) {
                 setError(res.message || "An error occurred during onboarding.");
                 setLoading(false);
             } else {
-                // router.push("/dashboard");
-                router.push("/enroll");
+                 router.push("/dashboard");
+               // router.push("/enroll");
             }
         } catch (err: any) {
             setError(err.message || "An unexpected error occurred.");
