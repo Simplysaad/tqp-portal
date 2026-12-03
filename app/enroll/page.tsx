@@ -36,6 +36,8 @@ interface PageProps {
 export default async function EnrollPage({ searchParams }: PageProps) {
   const { tutor_id, error, message } = await searchParams;
 
+redirect("/dashboard");
+
   const currentUser = await getSession();
   const headersList = await headers();
   const isCrawler = checkIsCrawler(headersList);
