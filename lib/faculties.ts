@@ -143,6 +143,7 @@ const faculties: IFaculty[] = [
             { "name": "Department of Medical Microbiology and Parasitology", "code": "MMP" },
             { "name": "Department of Pathology", "code": "PTH" },
             { "name": "Department of Pharmacology and Therapeutics", "code": "PCT" },
+{ "name": "Department of Human Nutrition and Dietetics", "code": "HND" },
             { "name": "Department of Physiological Sciences", "code": "PSG" }
         ]
     },
@@ -170,6 +171,12 @@ const faculties: IFaculty[] = [
             { "name": "Department of Oral/Maxillofacial Surgery and Oral Pathology", "code": "OSP" },
             { "name": "Department of Preventive and Community Dentistry", "code": "PCD" },
             { "name": "Department of Restorative Dentistry", "code": "RES" }
+        ]
+    },
+{
+        "faculty": "Faculty of Nursing Sciences",
+        "departments": [
+            { "name": "Department of Nursing science", "code": "NSS" },      
         ]
     }
 ]
