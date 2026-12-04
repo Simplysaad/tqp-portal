@@ -45,7 +45,7 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
     redirect(`/login?next=/dashboard/sessions/${sessionId}`);
   }
 
-  const student = await Student.findOne({ user: userId })
+  const student = await Student.findOne({ user: currentUser?._id })
     .populate({
       path: "user",
       select: "_id name whatsappNumber email",
@@ -54,7 +54,7 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
 
   if (sessionId === "latest" && currentUser.role === "student") {
     // 4. Fetch Recent Sessions
-    const recentSessions = await Session.find({ student: student._id })
+    const recentSessions = await Session.find({ student: student?._id })
       .sort({ date: -1 })
       .limit(5)
       .populate({ path: "tutor", populate: { path: "user", select: "name" } })
