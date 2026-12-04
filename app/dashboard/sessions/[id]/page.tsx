@@ -44,6 +44,22 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
     redirect(`/login?next=/dashboard/sessions/${sessionId}`);
   }
 
+  if (sessionId === "latest" && currentUser.role === "student") {
+    // 4. Fetch Recent Sessions
+    const recentSessions = await Session.find({ student: student._id })
+      .sort({ date: -1 })
+      .limit(5)
+      .populate({ path: "tutor", populate: { path: "user", select: "name" } })
+      .lean();
+
+    if (recentSessions.length === 0) {
+      redirect("/dashboard");
+    }
+
+    const latestSession = recentSessions[0];
+    redirect(`/dashboard/session/${latestSession._id}`);
+  }
+
   // 2. Connect DB and fetch session document
   await connectDB();
   const sessionDoc = await Session.findById(sessionId)
