@@ -3,6 +3,7 @@ import connectDB from "@/lib/db";
 import Student from "@/models/student.model";
 import { User, CheckCircle2, ShieldAlert, Mars, Venus } from "lucide-react";
 import { generateOSFAMetadata } from "@/lib/metadata";
+import ProgramFilter from "@/components/ProgramFilter.tsx";
 
 export const revalidate = 0;
 
@@ -12,9 +13,19 @@ export const metadata = generateOSFAMetadata({
     description: "Search, filter, and manage all registered students and their current learning progress.",
 })
 
-export default async function StudentsDirectoryPage() {
+export default async function StudentsDirectoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string }>;
+}) {
     await connectDB();
-    const students = await Student.find().populate("user", "name email").lean();
+    const { program = "all" } = await searchParams;
+
+    const students = await Student.find().populate("user", "name email program").lean();
+
+    const filteredStudents = program === "all"
+        ? students
+        : students.filter((student: any) => student.user?.program === program);
 
     return (
         <div className="p-8 max-w-7xl mx-auto space-y-6">
@@ -23,12 +34,15 @@ export default async function StudentsDirectoryPage() {
                     <h1 className="text-2xl font-bold text-zinc-900">Students Directory</h1>
                     <p className="text-sm text-zinc-500 mt-1">Manage all registered student records and group assignments.</p>
                 </div>
-                <Link
-                    href="/admin/assignments/batch"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
-                >
-                    Batch Auto-Assign
-                </Link>
+                <div className="flex items-center gap-2">
+                    <ProgramFilter />
+                    <Link
+                        href="/admin/assignments/batch"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
+                    >
+                        Batch Auto-Assign
+                    </Link>
+                </div>
             </div>
 
             <div className="bg-white rounded-xl border border-zinc-200 shadow-sm overflow-hidden">
@@ -46,7 +60,7 @@ export default async function StudentsDirectoryPage() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-200">
-                            {students.map((student: any) => {
+                            {filteredStudents.map((student: any) => {
                                 const isAssigned = !!student.tutor;
                                 const userName = student.user?.name || "N/A";
                                 const userEmail = student.user?.email || "";
@@ -110,6 +124,12 @@ export default async function StudentsDirectoryPage() {
                     </table>
                 </div>
             </div>
+
+            {filteredStudents.length === 0 && (
+                <p className="text-center text-sm text-zinc-400 py-12">
+                    No students found for this program.
+                </p>
+            )}
         </div>
     );
 }
