@@ -5,7 +5,7 @@ import "@/models/user.model";
 import Schedule from "@/models/schedule.model";
 import Student, { IStudentDocument } from "@/models/student.model";
 import Tutor from "@/models/tutor.model";
-import TutorGroup from "@/models/tutorGroup.model";
+import TutorGroup, { ITutorGroupRules } from "@/models/tutorGroup.model";
 import { IUser } from "@/models/user.model";
 import { revalidatePath } from "next/cache";
 import mongoose from "mongoose";
@@ -100,7 +100,6 @@ export interface AssignmentTableRow {
   }>;
   program: string;
 }
-
 
 const DEFAULT_CAPACITY = 10;
 
@@ -224,7 +223,9 @@ export async function getManualBulkAssignmentData(): Promise<{
         : "Not set";
 
       const maxCapacity =
-        matchedGroup?.rules?.maxCapacity ?? tutor.maximumStudents ?? DEFAULT_CAPACITY;
+        matchedGroup?.rules?.maxCapacity ??
+        tutor.maximumStudents ??
+        DEFAULT_CAPACITY;
 
       const schedulesSummary =
         matchedGroup?.schedules && matchedGroup.schedules.length > 0
@@ -312,7 +313,10 @@ export async function getManualBulkAssignmentData(): Promise<{
         surahTo,
         memorizationRangeLabel: `${surahFrom} → ${surahTo}`,
         assignedCount: groupStudents.length,
-        maxCapacity: grp.rules?.maxCapacity ?? tutorDoc.maximumStudents ?? DEFAULT_CAPACITY,
+        maxCapacity:
+          grp.rules?.maxCapacity ??
+          tutorDoc.maximumStudents ??
+          DEFAULT_CAPACITY,
         schedulesSummary:
           grp.schedules && grp.schedules.length > 0
             ? grp.schedules
@@ -551,7 +555,7 @@ export async function assignStudentsToTutor(
             isActive: true,
             rules: {
               femaleOnly: tutorDoc.gender === "female",
-              maxCapacity: tutorDoc.maximumStudents ?? maxCapacity,
+              maxCapacity: tutorDoc.maximumStudents ?? DEFAULT_CAPACITY,
             },
           });
         }
@@ -585,8 +589,8 @@ export async function assignStudentsToTutor(
     }
 
     const targetGroupId = tutorGroup._id;
-    const rules = tutorGroup.rules;
-    const maxCapacity = rules?.maxCapacity ?? DEFAULT_CAPACITY;
+    const rules: ITutorGroupRules = tutorGroup.rules;
+    const maxCapacity: number = rules?.maxCapacity ?? DEFAULT_CAPACITY;
     const isFemaleOnly = rules?.femaleOnly ?? false;
     const groupRange = rules?.memorizationRange;
 
