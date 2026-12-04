@@ -101,6 +101,9 @@ export interface AssignmentTableRow {
   program: string;
 }
 
+
+const DEFAULT_CAPACITY = 10;
+
 export async function getUnassignedStudentIds(): Promise<string[]> {
   await connectDB();
   const unassignedStudents = await Student.find(
@@ -221,7 +224,7 @@ export async function getManualBulkAssignmentData(): Promise<{
         : "Not set";
 
       const maxCapacity =
-        matchedGroup?.rules?.maxCapacity ?? tutor.maximumStudents ?? 5;
+        matchedGroup?.rules?.maxCapacity ?? tutor.maximumStudents ?? DEFAULT_CAPACITY;
 
       const schedulesSummary =
         matchedGroup?.schedules && matchedGroup.schedules.length > 0
@@ -309,7 +312,7 @@ export async function getManualBulkAssignmentData(): Promise<{
         surahTo,
         memorizationRangeLabel: `${surahFrom} → ${surahTo}`,
         assignedCount: groupStudents.length,
-        maxCapacity: grp.rules?.maxCapacity ?? tutorDoc.maximumStudents ?? 5,
+        maxCapacity: grp.rules?.maxCapacity ?? tutorDoc.maximumStudents ?? DEFAULT_CAPACITY,
         schedulesSummary:
           grp.schedules && grp.schedules.length > 0
             ? grp.schedules
@@ -410,7 +413,7 @@ export async function assignStudentToTutor(
     }
 
     const currentCount = tutorGroup.students.length;
-    const maxCapacity = 7; // tutorGroup.rules?.maxCapacity) ?? 5;
+    const maxCapacity = tutorGroup.rules?.maxCapacity ?? DEFAULT_CAPACITY;
     const isSameProgram =
       (tutorGroup.tutor as any)?.user?.program ===
       (student?.user as any)?.program;
@@ -548,7 +551,7 @@ export async function assignStudentsToTutor(
             isActive: true,
             rules: {
               femaleOnly: tutorDoc.gender === "female",
-              maxCapacity: tutorDoc.maximumStudents ?? 5,
+              maxCapacity: tutorDoc.maximumStudents ?? maxCapacity,
             },
           });
         }
@@ -583,7 +586,7 @@ export async function assignStudentsToTutor(
 
     const targetGroupId = tutorGroup._id;
     const rules = tutorGroup.rules;
-    const maxCapacity = rules?.maxCapacity ?? 5;
+    const maxCapacity = rules?.maxCapacity ?? DEFAULT_CAPACITY;
     const isFemaleOnly = rules?.femaleOnly ?? false;
     const groupRange = rules?.memorizationRange;
 
@@ -809,7 +812,7 @@ export async function autoAssignStudentsToTutorGroups(
     >();
 
     for (const group of activeGroups) {
-      const maxCapacity = group.rules?.maxCapacity ?? 5;
+      const maxCapacity = group.rules?.maxCapacity ?? DEFAULT_CAPACITY;
       const currentStudents = (group.students || []).map((id: any) =>
         id.toString(),
       );
@@ -1106,7 +1109,7 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
         group.tutor?.user?.name || group.tutor?.name || "Unassigned";
       const tutorEmail = group.tutor?.user?.email || "N/A";
       const program = group.tutor?.user?.program;
-      const maxCapacity = group.rules?.maxCapacity ?? 5;
+      const maxCapacity = group.rules?.maxCapacity ?? DEFAULT_CAPACITY;
       const currentCount = group.students?.length || 0;
       const capacity = `${currentCount} / ${maxCapacity}`;
 
