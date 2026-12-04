@@ -161,6 +161,10 @@ const faculties: IFaculty[] = [
         name: "Department of Medical Microbiology and Parasitology",
         code: "MMP",
       },
+      {
+        name: "Department of Medical Rehabilitation",
+        code: "MRH",
+      },
       { name: "Department of Pathology", code: "PTH" },
       { name: "Department of Pharmacology and Therapeutics", code: "PCT" },
       { name: "Department of Human Nutrition and Dietetics", code: "HND" },
