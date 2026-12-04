@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import connectDB from "@/lib/db";
 import { getSession } from "@/actions/user.action";
 import Session from "@/models/session.model";
+import Student from "@/models/student.model";
 import LogProgressForm from "./StudentLogForm";
 import TutorSessionVerificationForm from "./TutorSessionVerificationForm";
 import { generateOSFAMetadata } from "@/lib/metadata";
@@ -43,6 +44,13 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
   if (!currentUser) {
     redirect(`/login?next=/dashboard/sessions/${sessionId}`);
   }
+
+  const student = await Student.findOne({ user: userId })
+    .populate({
+      path: "user",
+      select: "_id name whatsappNumber email",
+    })
+    .lean();
 
   if (sessionId === "latest" && currentUser.role === "student") {
     // 4. Fetch Recent Sessions
