@@ -156,9 +156,7 @@ export async function getManualBulkAssignmentData(): Promise<{
         })
         .sort({ createdAt: -1 })
         .lean(),
-      Student.find({})
-        .populate({ path: "user", select: "name email" })
-        .lean(),
+      Student.find({}).populate({ path: "user", select: "name email" }).lean(),
     ]);
 
     const groupByTutorId = new Map<string, any>();
@@ -312,7 +310,9 @@ export async function getManualBulkAssignmentData(): Promise<{
       });
     }
 
-    const unassignedStudents: ManualAssignmentStudentInfo[] = (studentsRaw as any[])
+    const unassignedStudents: ManualAssignmentStudentInfo[] = (
+      studentsRaw as any[]
+    )
       .filter((stu) => {
         const sId = stu._id.toString();
         return !assignedStudentIds.has(sId) && !stu.tutor;
@@ -356,8 +356,14 @@ export async function assignStudentToTutor(
     await connectDB();
 
     const [tutorGroup, student] = await Promise.all([
-      TutorGroup.findById(tutorGroupId),
-      Student.findById(studentId),
+      TutorGroup.findById(tutorGroupId).populate({
+        path: "tutor",
+        populate: { path: "user", select: "name email program" },
+      }),
+      Student.findById(studentId).populate({
+        path: "user",
+        select: "name email program",
+      }),
     ]);
 
     if (!tutorGroup) {
@@ -386,7 +392,9 @@ export async function assignStudentToTutor(
     }
 
     const currentCount = tutorGroup.students.length;
-    const maxCapacity = tutorGroup.rules?.maxCapacity ?? 5;
+    const maxCapacity = (7 || tutorGroup.rules?.maxCapacity) ?? 5;
+    const isSameProgram =
+      tutorGroup.tutor?.user?.program === student?.user?.program;
 
     if (currentCount >= maxCapacity) {
       return {
@@ -1082,7 +1090,7 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
       const tutorName =
         group.tutor?.user?.name || group.tutor?.name || "Unassigned";
       const tutorEmail = group.tutor?.user?.email || "N/A";
-const program = group.tutor?.user?.program
+      const program = group.tutor?.user?.program;
       const maxCapacity = group.rules?.maxCapacity ?? 5;
       const currentCount = group.students?.length || 0;
       const capacity = `${currentCount} / ${maxCapacity}`;
@@ -1109,7 +1117,6 @@ const program = group.tutor?.user?.program
         gender: student.gender || "N/A",
         juz: student.currentMemorization?.juz,
         preferredTime: student.preferredTime,
-        
       }));
 
       return {
@@ -1120,7 +1127,7 @@ const program = group.tutor?.user?.program
         capacity,
         schedulesSummary,
         students,
-        program
+        program,
       };
     });
 
