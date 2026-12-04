@@ -3,6 +3,7 @@ import connectDB from "@/lib/db";
 import TutorGroup from "@/models/tutorGroup.model";
 import { Layers, Plus, Users } from "lucide-react";
 import { generateOSFAMetadata } from "@/lib/metadata";
+import ProgramFilter from "./ProgramFilter";
 
 export const revalidate = 0;
 
@@ -12,11 +13,21 @@ export const metadata = generateOSFAMetadata({
     description: "Overview of all active study circles, capacity limits, and assigned tutors.",
 })
 
-export default async function GroupsDirectoryPage() {
+export default async function GroupsDirectoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string }>;
+}) {
     await connectDB();
+    const { program = "all" } = await searchParams;
+
     const groups = await TutorGroup.find()
-        .populate({ path: "tutor", populate: { path: "user", select: "name" } })
+        .populate({ path: "tutor", populate: { path: "user", select: "name program _id email" } })
         .lean();
+
+    const filteredGroups = program === "all"
+        ? groups
+        : groups.filter((group: any) => group.tutor?.user?.program === program);
 
     return (
         <div className="p-8 max-w-7xl mx-auto space-y-6">
@@ -25,16 +36,19 @@ export default async function GroupsDirectoryPage() {
                     <h1 className="text-2xl font-bold text-zinc-900">Tutor Groups</h1>
                     <p className="text-sm text-zinc-500 mt-1">Manage learning units, capacity constraints, and group rules.</p>
                 </div>
-                <Link
-                    href="/admin/groups/create"
-                    className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
-                >
-                    <Plus className="w-4 h-4" /> Create New Group
-                </Link>
+                <div className="flex items-center gap-2">
+                    <ProgramFilter />
+                    <Link
+                        href="/admin/groups/create"
+                        className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm px-4 py-2 rounded-lg transition-colors"
+                    >
+                        <Plus className="w-4 h-4" /> Create New Group
+                    </Link>
+                </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {groups.map((group: any) => {
+                {filteredGroups.map((group: any) => {
                     const occupied = group.students?.length || 0;
                     const maxCapacity = group.rules?.maxCapacity || 5;
                     const tutorName = group.tutor?.user?.name || "Unassigned";
@@ -82,6 +96,12 @@ export default async function GroupsDirectoryPage() {
                     );
                 })}
             </div>
+
+            {filteredGroups.length === 0 && (
+                <p className="text-center text-sm text-zinc-400 py-12">
+                    No groups found for this program.
+                </p>
+            )}
         </div>
     );
 }
