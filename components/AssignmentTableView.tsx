@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Printer, RefreshCw } from "lucide-react";
 import {
   AssignmentTableRow,
@@ -10,6 +10,7 @@ import {
 export default function AssignmentTableView() {
   const [data, setData] = useState<AssignmentTableRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [program, setProgram] = useState("all");
 
   const fetchData = async () => {
     setLoading(true);
@@ -23,6 +24,13 @@ export default function AssignmentTableView() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // This re-runs automatically whenever data or program changes
+  const filteredData = useMemo(() => {
+    if (program === "all") return data;
+    return data.filter((d) => d.program === program);
+  }, [data, program]);
+
 
   return (
     <div className="md:p-6 space-y-6">
