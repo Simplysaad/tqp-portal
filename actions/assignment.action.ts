@@ -101,7 +101,6 @@ export interface AssignmentTableRow {
   program: string;
 }
 
-
 export async function getUnassignedStudentIds(): Promise<string[]> {
   await connectDB();
   const unassignedStudents = await Student.find(
@@ -411,9 +410,10 @@ export async function assignStudentToTutor(
     }
 
     const currentCount = tutorGroup.students.length;
-    const maxCapacity = (7 || tutorGroup.rules?.maxCapacity) ?? 5;
+    const maxCapacity = 7; // tutorGroup.rules?.maxCapacity) ?? 5;
     const isSameProgram =
-      tutorGroup.tutor?.user?.program === student?.user?.program;
+      (tutorGroup.tutor as any)?.user?.program ===
+      (student?.user as any)?.program;
 
     if (currentCount >= maxCapacity) {
       return {
@@ -1074,8 +1074,6 @@ export async function autoAssignStudentsToTutorGroups(
     };
   }
 }
-
-
 
 export async function getTutorGroupAssignmentsTable(): Promise<{
   success: boolean;
