@@ -3,7 +3,7 @@ import connectDB from "@/lib/db";
 import Student from "@/models/student.model";
 import { User, CheckCircle2, ShieldAlert, Mars, Venus } from "lucide-react";
 import { generateOSFAMetadata } from "@/lib/metadata";
-import ProgramFilter from "@/components/ProgramFilter.tsx";
+import ProgramFilter from "@/components/ProgramFilter";
 
 export const revalidate = 0;
 
