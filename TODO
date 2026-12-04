@@ -1,1 +1,6 @@
 * Form to log beginner student position is not workigng. (i.e it i snot sending the newPosition to the database, dont know why), i have not been able to finc the source o f the issue
+
+20:46:58.434 actions/assignment.action.ts(554,56): error TS2448: Block-scoped variable 'maxCapacity' used before its declaration.
+20:46:58.435 actions/assignment.action.ts(588,11): error TS7022: 'rules' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+20:46:58.435 actions/assignment.action.ts(589,11): error TS7022: 'maxCapacity' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+20:46:58.509 Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
