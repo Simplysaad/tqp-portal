@@ -1082,7 +1082,7 @@ export async function getTutorGroupAssignmentsTable(): Promise<{
       const tutorName =
         group.tutor?.user?.name || group.tutor?.name || "Unassigned";
       const tutorEmail = group.tutor?.user?.email || "N/A";
-const program = group.tutor?.program
+const program = group.tutor?.user?.program
       const maxCapacity = group.rules?.maxCapacity ?? 5;
       const currentCount = group.students?.length || 0;
       const capacity = `${currentCount} / ${maxCapacity}`;
