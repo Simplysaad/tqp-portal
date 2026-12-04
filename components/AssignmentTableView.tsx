@@ -26,10 +26,12 @@ export default function AssignmentTableView() {
   }, []);
 
   // Get unique programs for the dropdown
-  const programs = useMemo(() => {
-    const unique = [...new Set(data.map((d) => d.program).filter(Boolean))];
-    return unique.sort();
-  }, [data]);
+  const programs = ["all", "normal", "beginner"]
+    
+  //   useMemo(() => {
+  //   const unique = [...new Set(data.map((d) => d.program).filter(Boolean))];
+  //   return unique.sort();
+  // }, [data]);
 
   // This re-runs automatically whenever data or program changes
   const filteredData = useMemo(() => {
