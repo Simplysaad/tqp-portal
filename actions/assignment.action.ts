@@ -83,6 +83,25 @@ export interface ManualBulkAssignmentData {
   totalStudentsCount: number;
 }
 
+export interface AssignmentTableRow {
+  groupId: string;
+  groupName: string;
+  tutorName: string;
+  tutorEmail: string;
+  capacity: string;
+  schedulesSummary: string;
+  students: Array<{
+    id: string;
+    name: string;
+    email: string;
+    gender: string;
+    juz: number | string;
+    preferredTime?: string;
+  }>;
+  program: string;
+}
+
+
 export async function getUnassignedStudentIds(): Promise<string[]> {
   await connectDB();
   const unassignedStudents = await Student.find(
@@ -739,7 +758,7 @@ export async function autoAssignStudentsToTutorGroups(
     }
 
     const students = await Student.find({ _id: { $in: studentIds } })
-      .populate("user", "name email")
+      .populate("user", "name email program")
       .lean();
 
     if (students.length === 0) {
@@ -757,6 +776,10 @@ export async function autoAssignStudentsToTutorGroups(
 
     const activeGroups = await TutorGroup.find({ isActive: true })
       .populate("schedules")
+      .populate({
+        path: "tutor",
+        populate: { path: "user", select: "name email program" },
+      })
       .lean();
 
     if (activeGroups.length === 0) {
@@ -781,6 +804,7 @@ export async function autoAssignStudentsToTutorGroups(
         femaleOnly: boolean;
         memorizationRange?: any;
         schedules: any[];
+        program?: string;
       }
     >();
 
@@ -798,6 +822,7 @@ export async function autoAssignStudentsToTutorGroups(
           femaleOnly: group.rules?.femaleOnly ?? false,
           memorizationRange: group.rules?.memorizationRange,
           schedules: (group as any).schedules || [],
+          program: (group as any).tutor?.user?.program,
         });
       }
     }
@@ -879,6 +904,7 @@ export async function autoAssignStudentsToTutorGroups(
 
       const isFemale = student.gender?.toLowerCase() === "female";
       const studentJuz = Number(student.currentMemorization?.juz);
+      const studentProgram = (student.user as any)?.program;
       const preferredTime = student.preferredTime as
         | "morning"
         | "afternoon"
@@ -909,6 +935,13 @@ export async function autoAssignStudentsToTutorGroups(
         if (groupState.femaleOnly && !isFemale) {
           rejectionReasons.push(
             `Group ${groupId}: Restricted to female students only.`,
+          );
+          continue;
+        }
+
+        if (groupState.program !== studentProgram) {
+          rejectionReasons.push(
+            `Group ${groupId}: Program mismatch (group: ${groupState.program ?? "N/A"}, student: ${studentProgram ?? "N/A"}).`,
           );
           continue;
         }
@@ -1042,23 +1075,7 @@ export async function autoAssignStudentsToTutorGroups(
   }
 }
 
-export interface AssignmentTableRow {
-  groupId: string;
-  groupName: string;
-  tutorName: string;
-  tutorEmail: string;
-  capacity: string;
-  schedulesSummary: string;
-  students: Array<{
-    id: string;
-    name: string;
-    email: string;
-    gender: string;
-    juz: number | string;
-    preferredTime?: string;
-  }>;
-  program: string;
-}
+
 
 export async function getTutorGroupAssignmentsTable(): Promise<{
   success: boolean;
