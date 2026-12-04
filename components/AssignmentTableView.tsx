@@ -103,7 +103,7 @@ export default function AssignmentTableView() {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 bg-white">
-            {data.map((row) => (
+            {filteredData.map((row) => (
               <tr key={row.groupId} className="align-top hover:bg-zinc-50/50">
                 {/* Group & Tutor Details */}
                 <td className="p-3 border-r border-zinc-200 space-y-1 w-1/4">
