@@ -57,7 +57,7 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
     }
 
     const latestSession = await Session.findOne({ student: student._id })
-      .sort({ date: -1 })
+      .sort({ updatedAt: -1 })
       .lean();
 
     if (!latestSession) {
