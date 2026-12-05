@@ -316,7 +316,7 @@ export default async function StudentDashboard({
         </h3>
         {schedules && schedules.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {(schedules as IScheduleDocument).map((slot, idx) => (
+            {(schedules as any).map((slot:any, idx:any) => (
               <div key={idx} className="p-3 border rounded bg-gray-50 text-sm">
                 <span className="font-bold capitalize block text-gray-700">
                   {slot.dayOfWeek}
