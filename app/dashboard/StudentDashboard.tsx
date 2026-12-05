@@ -49,12 +49,15 @@ export default async function StudentDashboard({
       path: "tutor",
       populate: {
         path: "user",
-        select: "name whatsappNumber gender",
+        select: "_id name whatsappNumber gender",
       },
     })
     .populate("schedules")
     .lean();
 
+
+  const schedules = rawTutorGroup?.schedules
+  
   const tutorGroup = rawTutorGroup
     ? JSON.parse(JSON.stringify(rawTutorGroup))
     : null;
@@ -301,6 +304,31 @@ export default async function StudentDashboard({
           </div>
         </div>
       )}
+
+      <div className="border rounded-lg p-5 bg-white shadow-sm space-y-3">
+        <h3 className="font-semibold text-gray-800">
+          Your class schedules.
+        </h3>
+        {schedules && schedules.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {schedules.map((slot, idx) => (
+              <div key={idx} className="p-3 border rounded bg-gray-50 text-sm">
+                <span className="font-bold capitalize block text-gray-700">
+                  {slot.dayOfWeek}
+                </span>
+                <span className="text-gray-600">
+                  {minutesToTime(slot.startTime)} -{" "}
+                  {minutesToTime(slot.endTime)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">
+            No class schedules set up yet.
+          </p>
+        )}
+      </div>
 
       {/* Latest Tutor Feedback Banner */}
       {latestEvaluatedSession && (
