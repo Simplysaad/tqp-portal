@@ -45,31 +45,28 @@ export default async function SessionDetailPage({ params }: SessionPageProps) {
     redirect(`/login?next=/dashboard/sessions/${sessionId}`);
   }
 
+  await connectDB(); // <- move to top, before any DB query
+
   const student = await Student.findOne({ user: currentUser?._id })
-    .populate({
-      path: "user",
-      select: "_id name whatsappNumber email",
-    })
+    .populate({ path: "user", select: "_id name whatsappNumber email" })
     .lean();
 
   if (sessionId === "latest" && currentUser.role === "student") {
-    // 4. Fetch Recent Sessions
-    const recentSessions = await Session.find({ student: student?._id })
-      .sort({ date: -1 })
-      .limit(5)
-      .populate({ path: "tutor", populate: { path: "user", select: "name" } })
-      .lean();
-
-    if (recentSessions.length === 0) {
+    if (!student) {
       redirect("/dashboard");
     }
 
-    const latestSession = recentSessions[0];
-    redirect(`/dashboard/session/${latestSession._id}`);
+    const latestSession = await Session.findOne({ student: student._id })
+      .sort({ date: -1 })
+      .lean();
+
+    if (!latestSession) {
+      redirect("/dashboard");
+    }
+
+    redirect(`/dashboard/sessions/${latestSession._id}`);
   }
 
-  // 2. Connect DB and fetch session document
-  await connectDB();
   const sessionDoc = await Session.findById(sessionId)
     .populate({
       path: "student",
