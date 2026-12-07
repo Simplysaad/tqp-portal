@@ -4,7 +4,7 @@ import { useState, useEffect, useTransition } from "react";
 import { activateNearestSchedule, getNearestSchedule } from "@/actions/tutor.action";
 import { IScheduleDocument } from "@/models/schedule.model";
 
-export default function ActivateNearestScheduleButton() {
+export default function ActivateNearestScheduleButton({ pseudoLink }: { pseudoLink: string }) {
     const [isPending, startTransition] = useTransition();
     const [isLinkActive, setIsLinkActive] = useState<boolean>(false);
     const [isLoadingInitial, setIsLoadingInitial] = useState<boolean>(true);
@@ -40,6 +40,8 @@ export default function ActivateNearestScheduleButton() {
 
     const handleActivateToggle = () => {
         setActiveInfo(null);
+        // Capture current value to avoid stale closure inside transition
+        const wasActive = isLinkActive;
         startTransition(async () => {
             try {
                 const res = await activateNearestSchedule();
@@ -48,7 +50,7 @@ export default function ActivateNearestScheduleButton() {
                     setIsLinkActive((prev) => !prev);
                     if (res.data) setScheduleData(res.data);
                     setActiveInfo(
-                        res.message || (isLinkActive ? "Class link deactivated" : "Class link is now live")
+                        res.message || (wasActive ? "Class link deactivated" : "Class link is now live")
                     );
                 } else {
                     setActiveInfo(res?.error || "Failed to update schedule status.");
@@ -61,7 +63,9 @@ export default function ActivateNearestScheduleButton() {
     };
 
     const handleShare = async () => {
+        // Use prop first, fallback to schedule data
         const shareUrl =
+            pseudoLink ||
             scheduleData?.pseudoLink ||
             (scheduleData?._id
                 ? `${window.location.origin}/join/${scheduleData._id}`
@@ -101,8 +105,6 @@ export default function ActivateNearestScheduleButton() {
         await copyToClipboard();
     };
 
-
-
     if (isLoadingInitial) {
         return (
             <div className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-md text-sm text-gray-400 bg-gray-50 animate-pulse">
@@ -127,7 +129,6 @@ export default function ActivateNearestScheduleButton() {
                             : "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700 focus:ring-emerald-500"
                         }`}
                 >
-                    {/* Status Indicator Dot / Spinner */}
                     {isPending ? (
                         <svg
                             className="animate-spin h-4 w-4 text-gray-500"
@@ -158,7 +159,6 @@ export default function ActivateNearestScheduleButton() {
                         <span className="h-2 w-2 rounded-full bg-emerald-200" />
                     )}
 
-                    {/* Button Label */}
                     <span>
                         {isPending
                             ? isLinkActive
@@ -203,7 +203,6 @@ export default function ActivateNearestScheduleButton() {
                 </button>
             </div>
 
-            {/* Contextual Status Message */}
             {activeInfo && (
                 <span
                     className={`text-xs font-medium ${activeInfo.toLowerCase().includes("error") ||
