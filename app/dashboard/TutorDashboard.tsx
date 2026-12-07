@@ -1,6 +1,6 @@
 import connectDB from "@/lib/db";
 import Tutor, { minutesToTime } from "@/models/tutor.model";
-import TutorGroup,  from "@/models/tutorGroup.model";
+import TutorGroup from "@/models/tutorGroup.model";
 import Schedule, { IScheduleDocument } from "@/models/schedule.model";
 import ActivateNearestScheduleButton from "@/components/ActivateLinkButton";
 import TutorStudentsList from "@/components/TutorStudentsList";
@@ -18,8 +18,7 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
   await connectDB();
 
   const tutor = await Tutor.findOne({ user: userId }).lean();
-  const tutorGroup = await TutorGroup.findOne({ tutor: tutor?._id }).lean();
-
+  
   if (!tutor) {
     return (
       <div className="p-6 text-center">
@@ -31,7 +30,13 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
     );
   }
 
-  const pseudoLink = `${process.env.BASE_URL}/join/${tutorGroup._id}`}
+  const tutorGroup = await TutorGroup.findOne({ tutor: tutor._id }).lean();
+
+  // FIX: Don't crash if tutorGroup doesn't exist yet
+  // Fallback to tutor _id so link still works, or empty string
+  const pseudoLink = tutorGroup
+    ? `${process.env.BASE_URL ?? ""}/join/${tutorGroup._id}`
+    : "";
 
   const schedules = await Schedule.find({ tutor: tutor._id })
     .sort({ dayOfWeek: 1, startTime: 1 })
@@ -57,7 +62,7 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
         <div>
           <h1 className="text-2xl font-bold">Tutor Dashboard</h1>
           <p className="text-gray-500 text-sm">
-            Managing Qur'an memorisation sessions
+            Managing Qur&apos;an memorisation sessions
           </p>
         </div>
         <div className="text-right">
@@ -72,7 +77,7 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
       <div className="p-5 border rounded-lg bg-emerald-50 border-emerald-200 not-md:flex-col not-md:gap-4 flex justify-between items-center">
         <div>
           <h3 className="font-semibold text-emerald-900">
-            Start Today's Session
+            Start Today&apos;s Session
           </h3>
           <p className="text-sm text-emerald-700">
             Activate your pseudo link to allow assigned students to join class
@@ -80,7 +85,8 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
           </p>
         </div>
         <div className="flex gap-2 max-md:flex-wrap ">
-          <ActivateNearestScheduleButton />
+          {/* FIX: Pass pseudoLink here */}
+          <ActivateNearestScheduleButton pseudoLink={pseudoLink} />
           <CreateScheduleModal buttonLabel="Create Schedule" />
         </div>
       </div>
@@ -177,7 +183,7 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
                     </a>
                   </div>
                 )}
-                {item.googleMeetLink && (
+                {pseudoLink && (
                   <div className="text-xs truncate">
                     <span className="text-gray-500">Pseudo Link: </span>
                     <a
