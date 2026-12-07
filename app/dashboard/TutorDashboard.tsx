@@ -1,5 +1,6 @@
 import connectDB from "@/lib/db";
 import Tutor, { minutesToTime } from "@/models/tutor.model";
+import TutorGroup,  from "@/models/tutorGroup.model";
 import Schedule, { IScheduleDocument } from "@/models/schedule.model";
 import ActivateNearestScheduleButton from "@/components/ActivateLinkButton";
 import TutorStudentsList from "@/components/TutorStudentsList";
@@ -17,6 +18,7 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
   await connectDB();
 
   const tutor = await Tutor.findOne({ user: userId }).lean();
+  const tutorGroup = await TutorGroup.findOne({ tutor: tutor?._id }).lean();
 
   if (!tutor) {
     return (
@@ -28,6 +30,8 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
       </div>
     );
   }
+
+  const pseudoLink = `${process.env.BASE_URL}/join/${tutorGroup._id}`}
 
   const schedules = await Schedule.find({ tutor: tutor._id })
     .sort({ dayOfWeek: 1, startTime: 1 })
@@ -177,12 +181,12 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
                   <div className="text-xs truncate">
                     <span className="text-gray-500">Pseudo Link: </span>
                     <a
-                      href={`${process.env.BASE_URL}/join/${item._id}`}
+                      href={pseudoLink}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-blue-600 underline font-mono hover:text-blue-800"
                     >
-                      {`${process.env.BASE_URL}/join/${item._id}`}
+                      {pseudoLink}
                     </a>
                   </div>
                 )}
