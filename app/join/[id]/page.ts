@@ -39,7 +39,8 @@ export default async function JoinPage({ params }: JoinPageProps) {
   }
 
   if (!currentUser || currentUser.role !== "student") {
-    redirect(`/login?next=/join/${tutorGroupId}`);
+    // redirect(`/login?next=/join/${tutorGroupId}`);
+    redirect(`/dashboard?from=/join/tutorGrupid`);
   }
 
   await connectDB();
