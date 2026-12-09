@@ -448,10 +448,52 @@ export async function getNearestSchedule(): Promise<
         }
 
         if (timeDiffInMinutes < smallestDiff) {
-       
-          
-          
-          // ----------------------------------------------------------------------------
+            smallestDiff = timeDiffInMinutes;
+            nearestSchedule = schedule;
+        }
+    }
+
+    if (!nearestSchedule) {
+        return {
+            success: false,
+            error: "Could not find a valid upcoming schedule.",
+        };
+    }
+
+    return { success: true, data: JSON.parse(JSON.stringify(nearestSchedule)) };
+}
+
+export async function activateNearestSchedule() {
+    const result = await getNearestSchedule();
+
+    if (!result.success) {
+        return { success: false, error: result.error };
+    }
+
+    const nearestSchedule = result.data;
+
+    const newStatus =
+        nearestSchedule.status === "active" ? "inactive" : "active";
+    const updatedSchedule = await Schedule.findByIdAndUpdate(
+        nearestSchedule._id,
+        { status: newStatus },
+        { new: true }
+    );
+
+    revalidatePath("/dashboard");
+
+    const isActive = newStatus === "active";
+    return {
+        success: true,
+        isActive,
+        data: JSON.parse(JSON.stringify(updatedSchedule)),
+        message: isActive
+            ? `Activated schedule for ${nearestSchedule.dayOfWeek}`
+            : `Deactivated schedule for ${nearestSchedule.dayOfWeek}`,
+    };
+}
+
+// ----------------------------------------------------------------------------
 // EDIT-PROFILE ACTIONS
 // ----------------------------------------------------------------------------
 
@@ -583,53 +625,9 @@ export async function updateTutorProfile(data: UpdateTutorProfileInput) {
         return { success: true, tutorId: tutor._id.toString() };
     } catch (error: any) {
         console.error("Error updating tutor profile:", error);
-        return { success: false, message: error.message || "Failed to update tutor profile." };
-    }
-} smallestDiff = timeDiffInMinutes;
-            nearestSchedule = schedule;
-        }
-    }
-
-    if (!nearestSchedule) {
         return {
             success: false,
-            error: "Could not find a valid upcoming schedule.",
+            message: error.message || "Failed to update tutor profile.",
         };
     }
-
-    return { success: true, data: JSON.parse(JSON.stringify(nearestSchedule)) };
 }
-
-export async function activateNearestSchedule() {
-    const result = await getNearestSchedule();
-
-    if (!result.success) {
-        return { success: false, error: result.error };
-    }
-
-    const nearestSchedule = result.data;
-
-    const newStatus =
-        nearestSchedule.status === "active" ? "inactive" : "active";
-    const updatedSchedule = await Schedule.findByIdAndUpdate(
-        nearestSchedule._id,
-        { status: newStatus },
-        { new: true }
-    );
-
-    revalidatePath("/dashboard");
-
-    const isActive = newStatus === "active";
-    return {
-        success: true,
-        isActive,
-        data: JSON.parse(JSON.stringify(updatedSchedule)),
-        message: isActive
-            ? `Activated schedule for ${nearestSchedule.dayOfWeek}`
-            : `Deactivated schedule for ${nearestSchedule.dayOfWeek}`,
-    };
-}
-
-
-
-
