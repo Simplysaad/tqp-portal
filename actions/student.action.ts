@@ -260,3 +260,120 @@ export async function completeBeginnerOnboarding(
         };
     }
 }
+
+
+
+
+// ----------------------------------------------------------------------------
+// EDIT-PROFILE ACTIONS
+// ----------------------------------------------------------------------------
+
+export interface UpdateStudentProfileInput {
+    gender: "male" | "female";
+    matricNumber?: string;
+    faculty?: string;
+    department?: string;
+    level?: number;
+    currentMemorization?: MemorizationPosition;
+    expectedMemorization?: MemorizationPosition;
+}
+
+export async function updateStudentProfile(data: UpdateStudentProfileInput) {
+    try {
+        await connectDB();
+
+        const currentUser = await getSession();
+        if (!currentUser) return { success: false, message: "Unauthorized request." };
+
+        const userObjectId = new mongoose.Types.ObjectId(currentUser.id);
+        const student = await Student.findOne({ user: userObjectId });
+        if (!student) return { success: false, message: "Student profile not found." };
+
+        // --- Academic info ---
+        student.gender = data.gender;
+        student.matricNumber = data.matricNumber?.trim() || undefined;
+        if (data.faculty !== undefined) student.faculty = data.faculty;
+        if (data.department !== undefined) student.department = data.department;
+        if (data.level !== undefined) student.level = Number(data.level);
+
+        // --- Memorization (student.currentMemorization) ---
+        if (data.currentMemorization) {
+            student.currentMemorization = data.currentMemorization;
+        }
+        await student.save();
+
+        // --- Goal ---
+        const goal = await Goal.findOne({ student: student._id, type: "memorization" });
+        if (goal && data.currentMemorization && data.expectedMemorization) {
+            goal.current = data.currentMemorization;
+            goal.target = data.expectedMemorization;
+
+            const targetVerses = Math.abs(
+                verseOrdinal(data.expectedMemorization) - verseOrdinal(data.currentMemorization)
+            );
+            goal.targetVerses = targetVerses;
+
+            try {
+                const [currentPos, targetPos] = await Promise.all([
+                    getMemorizationPosition(
+                        data.currentMemorization.surah!,
+                        Number(data.currentMemorization.aayah!)
+                    ),
+                    getMemorizationPosition(
+                        data.expectedMemorization.surah!,
+                        Number(data.expectedMemorization.aayah!)
+                    ),
+                ]);
+                goal.targetPages = Math.abs(
+                    (Number(targetPos.page) ?? 0) - (Number(currentPos.page) ?? 0)
+                );
+            } catch (err) {
+                console.error("QF page lookup failed during student update:", err);
+            }
+
+            await goal.save();
+        }
+
+        revalidatePath("/dashboard");
+        revalidatePath("/profile/edit");
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error updating student profile:", error);
+        return { success: false, message: error.message || "Failed to update profile." };
+    }
+}
+
+export interface UpdateBeginnerProfileInput {
+    gender: "male" | "female";
+    matricNumber?: string;
+    faculty?: string;
+    department?: string;
+    level?: number;
+}
+
+export async function updateBeginnerProfile(data: UpdateBeginnerProfileInput) {
+    try {
+        await connectDB();
+
+        const currentUser = await getSession();
+        if (!currentUser) return { success: false, message: "Unauthorized request." };
+
+        const userObjectId = new mongoose.Types.ObjectId(currentUser.id);
+        const student = await Student.findOne({ user: userObjectId });
+        if (!student) return { success: false, message: "Student profile not found." };
+
+        student.gender = data.gender;
+        student.matricNumber = data.matricNumber?.trim() || undefined;
+        if (data.faculty !== undefined) student.faculty = data.faculty;
+        if (data.department !== undefined) student.department = data.department;
+        if (data.level !== undefined) student.level = Number(data.level);
+        await student.save();
+
+        revalidatePath("/dashboard");
+        revalidatePath("/profile/edit");
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error updating beginner profile:", error);
+        return { success: false, message: error.message || "Failed to update profile." };
+    }
+}
