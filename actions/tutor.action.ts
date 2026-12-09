@@ -448,7 +448,144 @@ export async function getNearestSchedule(): Promise<
         }
 
         if (timeDiffInMinutes < smallestDiff) {
-            smallestDiff = timeDiffInMinutes;
+       
+          
+          
+          // ----------------------------------------------------------------------------
+// EDIT-PROFILE ACTIONS
+// ----------------------------------------------------------------------------
+
+export type TutorProfileScheduleInput = CreateScheduleInput & { _id?: string };
+
+export interface UpdateTutorProfileInput {
+    gender: "male" | "female";
+    maximumStudents?: number;
+    memorizationRange: ITutorMemorizationRange;
+    schedules: TutorProfileScheduleInput[];
+}
+
+export async function updateTutorProfile(data: UpdateTutorProfileInput) {
+    try {
+        await connectDB();
+
+        const currentUser = await getSession();
+        if (!currentUser) return { success: false, message: "Unauthorized" };
+
+        const userObjectId = new mongoose.Types.ObjectId(
+            currentUser.id || currentUser.userId
+        );
+        const tutor = await Tutor.findOne({ user: userObjectId });
+        if (!tutor) return { success: false, message: "Tutor profile not found" };
+
+        // --- Validate memorization range ---
+        const startSurah = data.memorizationRange?.start?.surah?.trim();
+        const startAyah = Number(data.memorizationRange?.start?.ayah);
+        const endSurah = data.memorizationRange?.end?.surah?.trim();
+        const endAyah = Number(data.memorizationRange?.end?.ayah);
+
+        if (
+            !startSurah || !endSurah ||
+            !startAyah || startAyah < 1 ||
+            !endAyah || endAyah < 1
+        ) {
+            return {
+                success: false,
+                message: "Please provide a valid start and end Surah and Ayah.",
+            };
+        }
+
+        const maxStudents = data.maximumStudents ?? 5;
+
+        // --- Update tutor core fields ---
+        tutor.gender = data.gender;
+        tutor.maximumStudents = maxStudents;
+        tutor.memorizationRange = {
+            start: { surah: startSurah, ayah: startAyah },
+            end: { surah: endSurah, ayah: endAyah },
+        };
+        await tutor.save();
+
+        // --- Reconcile schedules ---
+        const existingSchedules = await Schedule.find({ tutor: tutor._id });
+        const incomingIds = new Set(
+            data.schedules.map((s) => s._id).filter(Boolean).map(String)
+        );
+
+        const toDelete = existingSchedules.filter(
+            (s) => !incomingIds.has(String(s._id))
+        );
+        if (toDelete.length > 0) {
+            await Schedule.deleteMany({ _id: { $in: toDelete.map((s) => s._id) } });
+        }
+
+        const finalScheduleIds: mongoose.Types.ObjectId[] = [];
+
+        for (const schedule of data.schedules) {
+            const startTime = timeStringToMinutes(schedule.startTimeStr);
+            const endTime = timeStringToMinutes(schedule.endTimeStr);
+
+            if (startTime >= endTime) {
+                return {
+                    success: false,
+                    message: `Invalid time range on ${schedule.dayOfWeek} (start must be before end).`,
+                };
+            }
+
+            if (schedule._id) {
+                const updated = await Schedule.findByIdAndUpdate(
+                    schedule._id,
+                    {
+                        dayOfWeek: schedule.dayOfWeek,
+                        startTime,
+                        endTime,
+                        mode: schedule.mode || "online",
+                        googleMeetLink: schedule.googleMeetLink,
+                    },
+                    { new: true }
+                );
+                if (updated) finalScheduleIds.push(updated._id);
+            } else {
+                const created = await Schedule.create({
+                    tutor: tutor._id,
+                    dayOfWeek: schedule.dayOfWeek,
+                    startTime,
+                    endTime,
+                    mode: schedule.mode || "online",
+                    googleMeetLink: schedule.googleMeetLink,
+                    status: "active",
+                });
+                finalScheduleIds.push(created._id);
+            }
+        }
+
+        // --- Upsert TutorGroup ---
+        const tutorGroup = await TutorGroup.findOne({ tutor: tutor._id });
+        if (tutorGroup) {
+            tutorGroup.schedules = finalScheduleIds;
+            tutorGroup.rules = {
+                femaleOnly: data.gender === "female",
+                maxCapacity: maxStudents,
+            };
+            await tutorGroup.save();
+        } else {
+            await TutorGroup.create({
+                tutor: tutor._id,
+                schedules: finalScheduleIds,
+                rules: {
+                    femaleOnly: data.gender === "female",
+                    maxCapacity: maxStudents,
+                },
+            });
+        }
+
+        revalidatePath("/dashboard");
+        revalidatePath("/profile/edit");
+        return { success: true, tutorId: tutor._id.toString() };
+    } catch (error: any) {
+        console.error("Error updating tutor profile:", error);
+        return { success: false, message: error.message || "Failed to update tutor profile." };
+    }
+} smallestDiff = timeDiffInMinutes;
             nearestSchedule = schedule;
         }
     }
@@ -492,3 +629,7 @@ export async function activateNearestSchedule() {
             : `Deactivated schedule for ${nearestSchedule.dayOfWeek}`,
     };
 }
+
+
+
+
