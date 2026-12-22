@@ -1,6 +1,6 @@
 import connectDB from "@/lib/db";
 import Tutor from "@/models/tutor.model";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/actions/user.action";
 import { getAssessmentForTutor } from "@/actions/assessment.action";
 import TutorScoreForm from "@/components/TutorScoreForm";
 import SetMeetingLinkForm from "@/components/SetMeetingLinkForm";
