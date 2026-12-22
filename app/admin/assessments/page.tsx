@@ -3,7 +3,7 @@ import Assessment from "@/models/assessment.model";
 import TutorGroup from "@/models/tutorGroup.model";
 import CreateAssessmentModal from "@/components/CreateAssessmentModal";
 import AdminAssessmentsList from "@/components/AdminAssessmentsList";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/actions/user.action";
 
 export default async function AdminAssessmentsPage() {
   await connectDB();
