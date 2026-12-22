@@ -1,7 +1,7 @@
 // app/assessment/join/[assessmentId]/page.tsx
 import { redirect } from "next/navigation";
 import { recordAssessmentJoin } from "@/actions/assessment.action";
-import { getSession } from "@/lib/auth"; // adapt to your auth
+import { getSession } from "@/actions/user.action";
 import Student from "@/models/student.model";
 import connectDB from "@/lib/db";
 
