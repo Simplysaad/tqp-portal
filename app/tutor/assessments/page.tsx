@@ -1,6 +1,6 @@
 import connectDB from "@/lib/db";
 import Tutor from "@/models/tutor.model";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/actions/user.action";
 import { getTutorAssessments } from "@/actions/assessment.action";
 import Link from "next/link";
 
