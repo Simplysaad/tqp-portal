@@ -18,7 +18,7 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
   await connectDB();
 
   const tutor = await Tutor.findOne({ user: userId }).lean();
-  
+
   if (!tutor) {
     return (
       <div className="p-6 text-center">
@@ -129,6 +129,21 @@ export default async function TutorDashboard({ userId }: TutorDashboardProps) {
             </p>
           </div>
           <CreateScheduleModal buttonLabel="+ Add New Schedule" />
+        </div>
+
+        <div className="border rounded-lg p-5 bg-white shadow-sm">
+          <h3 className="font-semibold text-gray-800 mb-2">
+            Assessments & Exams
+          </h3>
+          <p className="text-sm text-gray-500 mb-3">
+            Enter scores for tests and exams assigned to your students.
+          </p>
+          <a
+            href="/tutor/assessments"
+            className="inline-block px-4 py-2 bg-emerald-600 text-white text-sm rounded-lg"
+          >
+            View Assessments →
+          </a>
         </div>
 
         {schedules && schedules.length > 0 ? (
