@@ -1,6 +1,6 @@
 import connectDB from "@/lib/db";
 import Student from "@/models/student.model";
-import { getSession } from "@/lib/auth";
+import { getSession } from "@/actions/user.action";
 import {
   getStudentApprovedResults,
   getCumulativeResult,
