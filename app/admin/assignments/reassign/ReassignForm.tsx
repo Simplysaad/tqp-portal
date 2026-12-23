@@ -72,14 +72,14 @@ export default function ReassignStudentForm() {
 
       // Program must match
       const tutorProgram =
-        (group?.tutor as any)?.user?.program ??
-        (group?.tutor as any)?.program;
+        (group?.tutor as any)?.user?.program
+        // (group?.tutor as any)?.program;
       if (activeStudent.program !== tutorProgram) return false;
 
       // Respect female-only rule
-      if (group?.rules?.femaleOnly && activeStudent.gender !== "female") {
-        return false;
-      }
+      // if (group?.rules?.femaleOnly && activeStudent.gender !== "female") {
+      //   return false;
+      // }
 
       return true;
     });
