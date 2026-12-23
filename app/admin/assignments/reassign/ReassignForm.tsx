@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   UserCheck,
   ShieldAlert,
@@ -11,7 +11,6 @@ import {
 import { assignStudentToTutor } from "@/actions/assignment.action";
 import SearchableSelect, { Option } from "@/components/SearchableSelect";
 import getData from "./action";
-
 
 export default function ReassignStudentForm() {
   const [students, setStudents] = useState<any[]>([]);
@@ -27,13 +26,10 @@ export default function ReassignStudentForm() {
     message: string;
   } | null>(null);
 
-  // Fetch student and tutor group options for dropdowns
-  const loadInitialData = async () => {
+  const loadInitialData = useCallback(async () => {
     setLoading(true);
-    setFeedback(null);
     try {
       const res = await getData();
-
       if (res.success) {
         setStudents(res.students || []);
         setTutorGroups(res.tutorGroups || []);
@@ -43,7 +39,7 @@ export default function ReassignStudentForm() {
           message: "Failed to load options for reassignment.",
         });
       }
-    } catch (err: any) {
+    } catch {
       setFeedback({
         success: false,
         message: "Failed to load options for reassignment.",
@@ -51,29 +47,83 @@ export default function ReassignStudentForm() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadInitialData();
-  }, []);
+  }, [loadInitialData]);
 
-  // Map students into Option[] with sublabel formatting
-  const studentOptions: Option[] = students.map((s) => ({
-    value: s._id,
-    label: s.user?.name || "Unnamed Student",
-    sublabel: `Juz ${s.currentMemorization?.juz ?? "N/A"} • ${s.gender ?? "N/A"}`,
-  }));
+  const activeStudent = useMemo(
+    () => students.find((s) => s._id === selectedStudentId),
+    [students, selectedStudentId]
+  );
 
-  // Map tutor groups into Option[] with sublabel formatting
-  const groupOptions: Option[] = tutorGroups.map((g) => ({
-    value: g._id,
-    label: g.name || `Group ${g._id.slice(-4)}`,
-    sublabel: `Tutor: ${g.tutor?.user?.name || g.tutor?.name || "Unassigned"} • Cap: ${g.students?.length || 0}/${g.rules?.maxCapacity || 5}`,
-  }));
+  // Derived (no setState during render)
+  const filteredGroups = useMemo(() => {
+    return tutorGroups.filter((group: any) => {
+      const maxCapacity = group?.rules?.maxCapacity ?? 5;
+      const currentCount = group?.students?.length ?? 0;
 
-  // Target object details for preview card
-  const activeStudent = students.find((s) => s._id === selectedStudentId);
-  const activeGroup = tutorGroups.find((g) => g._id === selectedGroupId);
+      // Skip full groups
+      if (currentCount >= maxCapacity) return false;
+
+      // If no student chosen yet, still allow browsing all non-full groups
+      if (!activeStudent) return true;
+
+      // Program must match
+      const tutorProgram =
+        (group?.tutor as any)?.user?.program ??
+        (group?.tutor as any)?.program;
+      if (activeStudent.program !== tutorProgram) return false;
+
+      // Respect female-only rule
+      if (group?.rules?.femaleOnly && activeStudent.gender !== "female") {
+        return false;
+      }
+
+      return true;
+    });
+  }, [tutorGroups, activeStudent]);
+
+  const activeGroup = useMemo(
+    () => filteredGroups.find((g) => g._id === selectedGroupId),
+    [filteredGroups, selectedGroupId]
+  );
+
+  // Clear selection if it becomes invalid (e.g. user changed the student)
+  useEffect(() => {
+    if (
+      selectedGroupId &&
+      !filteredGroups.some((g) => g._id === selectedGroupId)
+    ) {
+      setSelectedGroupId("");
+    }
+  }, [filteredGroups, selectedGroupId]);
+
+  const studentOptions: Option[] = useMemo(
+    () =>
+      students.map((s) => ({
+        value: s._id,
+        label: s.user?.name || "Unnamed Student",
+        sublabel: `Juz ${s.currentMemorization?.juz ?? "N/A"} • ${s.gender ?? "N/A"}`,
+      })),
+    [students]
+  );
+
+  const groupOptions: Option[] = useMemo(
+    () =>
+      filteredGroups.map((g) => ({
+        value: g._id,
+        label: g.name || `Group ${g._id.slice(-4)}`,
+        sublabel: `Tutor: ${g.tutor?.user?.name || g.tutor?.name || "Unassigned"} • Cap: ${g.students?.length || 0}/${g.rules?.maxCapacity || 5}`,
+      })),
+    [filteredGroups]
+  );
+
+  const handleRefresh = () => {
+    setFeedback(null);
+    loadInitialData();
+  };
 
   const handleReassign = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,17 +132,27 @@ export default function ReassignStudentForm() {
     setSubmitting(true);
     setFeedback(null);
 
-    const res = await assignStudentToTutor(selectedStudentId, selectedGroupId);
+    try {
+      const res = await assignStudentToTutor(
+        selectedStudentId,
+        selectedGroupId
+      );
 
-    setSubmitting(false);
-    setFeedback({
-      success: res.success,
-      message: res.message,
-    });
+      if (res.success) {
+        setSelectedStudentId("");
+        setSelectedGroupId("");
+        await loadInitialData();
+      }
 
-    if (res.success) {
-      // Refresh options to reflect updated group capacity
-      loadInitialData();
+      // Set after reload so it isn't cleared by loadInitialData
+      setFeedback({ success: res.success, message: res.message });
+    } catch {
+      setFeedback({
+        success: false,
+        message: "An unexpected error occurred during reassignment.",
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -110,7 +170,7 @@ export default function ReassignStudentForm() {
           </p>
         </div>
         <button
-          onClick={loadInitialData}
+          onClick={handleRefresh}
           disabled={loading}
           className="p-2 border border-zinc-200 rounded-lg text-zinc-600 hover:bg-zinc-50 transition disabled:opacity-50"
         >
@@ -203,7 +263,9 @@ export default function ReassignStudentForm() {
                   <p className="text-zinc-500">
                     Assigned Tutor:{" "}
                     <span className="text-zinc-700">
-                      {activeGroup.tutor?.user?.name || "Unassigned"}
+                      {activeGroup.tutor?.user?.name ||
+                        activeGroup.tutor?.name ||
+                        "Unassigned"}
                     </span>
                   </p>
                   <p className="text-zinc-500">
