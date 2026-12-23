@@ -1,13 +1,11 @@
-08:29:16.946 actions/assessment.action.ts(68,7): error TS2769: No overload matches this call.
-08:29:16.949 actions/assessment.action.ts(77,58): error TS2339: Property '_id' does not exist on type 'never'.
-08:29:16.949 actions/assessment.action.ts(78,44): error TS2339: Property '_id' does not exist on type 'never'.
-08:29:16.949 actions/assessment.action.ts(81,55): error TS2339: Property '_id' does not exist on type 'never'.
-08:29:16.949 app/student/results/page.tsx(24,22): error TS18046: 'key' is of type 'unknown'.
-08:29:16.950 components/TutorScoreForm.tsx(29,14): error TS7006: Parameter 'rs' implicitly has an 'any' type.
-08:29:16.950 components/TutorScoreForm.tsx(29,29): error TS7006: Parameter 'r' implicitly has an 'any' type.
-08:29:16.950 components/TutorScoreForm.tsx(29,32): error TS7006: Parameter 'idx' implicitly has an 'any' type.
-08:29:16.950 components/TutorScoreForm.tsx(39,18): error TS7006: Parameter 'r' implicitly has an 'any' type.
-08:29:16.950 components/TutorScoreForm.tsx(40,15): error TS7006: Parameter 'r' implicitly has an 'any' type.
-08:29:16.950 components/TutorScoreForm.tsx(64,22): error TS7006: Parameter 'r' implicitly has an 'any' type.
-08:29:16.952 components/TutorScoreForm.tsx(64,25): error TS7006: Parameter 'i' implicitly has an 'any' type.
-08:29:17.074 Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
+10:03:31.378 > Build error occurred
+10:03:31.381 Error: Turbopack build failed with 1 error:
+10:03:31.381 Error: Expected ';', '}' or <eof>
+10:03:31.381   47 |   );
+10:03:31.381   48 | }
+10:03:31.381 > 49 | oolean) as any[]}
+10:03:31.381      |       ^
+10:03:31.381   50 |       />
+10:03:31.381   51 |     </div>
+10:03:31.381   52 |   );
+10:03:31.443 Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
