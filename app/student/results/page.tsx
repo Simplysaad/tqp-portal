@@ -46,3 +46,8 @@ export default async function StudentResultsPage() {
     </div>
   );
 }
+oolean) as any[]}
+      />
+    </div>
+  );
+}
