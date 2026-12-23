@@ -50,7 +50,7 @@ const adminOperationLinks = [
     { name: "Assignments", href: "/admin/assignments", icon: Zap },
     { name: "Groups", href: "/admin/groups", icon: Users },
     { name: "Students", href: "/admin/students", icon: UserCheck },
-    { name: "Tutors", href: "/admin/tutor", icon: Users },
+    { name: "Tutors", href: "/admin/tutors", icon: Users },
 ];
 
 const isPathActive = (pathname: string, href: string) =>
