@@ -10,21 +10,30 @@ import StudentResultsDashboard from "@/components/StudentResultsDashboard";
 export default async function StudentResultsPage() {
   await connectDB();
   const session = await getSession();
-  const student = await Student.findOne({ user: session!.user.id }).select("_id").lean<any>();
+  const student = await Student.findOne({ user: session!.user.id })
+    .select("_id")
+    .lean<any>();
   if (!student) return <div className="p-6">Complete onboarding first.</div>;
 
-  const { data: results } = await getStudentApprovedResults(student._id.toString());
+  const { data: results } = await getStudentApprovedResults(
+    student._id.toString(),
+  );
 
   // Get cumulative for each unique (year, semester)
-  const keys = Array.from(
-    new Set((results ?? []).map((r: any) => `${r.academicYear}-${r.semester}`))
+  const resultsArr: any[] = results ?? [];
+  const keys: string[] = Array.from(
+    new Set(resultsArr.map((r) => `${r.academicYear}-${r.semester}`)),
   );
   const cumulatives = await Promise.all(
-    keys.map(async (key) => {
+    keys.map(async (key: string) => {
       const [y, s] = key.split("-");
-      const res = await getCumulativeResult(student._id.toString(), Number(y), Number(s) as 1 | 2);
+      const res = await getCumulativeResult(
+        student._id.toString(),
+        Number(y),
+        Number(s) as 1 | 2,
+      );
       return res.success ? res.data : null;
-    })
+    }),
   );
 
   return (
