@@ -12,18 +12,18 @@ export default async function getData() {
       Student.find({})
         .populate({
           path: "user",
-          select: "name email",
+          select: "name email program",
         })
         .lean(),
 
       TutorGroup.find({})
         .populate({
           path: "tutor",
-          populate: { path: "user", select: "name email" },
+          populate: { path: "user", select: "name email program" },
         })
         .populate({
           path: "students",
-          select: "name user",
+          select: "name user program",
         })
         .lean(),
     ]);
