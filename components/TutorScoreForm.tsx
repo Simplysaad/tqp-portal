@@ -3,6 +3,14 @@ import React, { useState } from "react";
 import { submitAssessmentScores } from "@/actions/assessment.action";
 import { useRouter } from "next/navigation";
 
+interface ScoreRow {
+  studentId: string;
+  name: string;
+  score: number | string;
+  comment: string;
+  status: "completed" | "absent";
+}
+
 export default function TutorScoreForm({
   assessment,
   tutorId,
@@ -15,8 +23,8 @@ export default function TutorScoreForm({
   const router = useRouter();
   const [saving, setSaving] = useState(false);
 
-  const [rows, setRows] = useState(
-    assessment.participants.map((p: any) => ({
+  const [rows, setRows] = useState<ScoreRow[]>(() =>
+    (assessment.participants as any[]).map((p) => ({
       studentId: p.student._id,
       name: p.student?.user?.name ?? "—",
       score: p.score ?? "",
@@ -25,8 +33,14 @@ export default function TutorScoreForm({
     }))
   );
 
-  const update = (i: number, key: string, val: any) => {
-    setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, [key]: val } : r)));
+  const update = <K extends keyof ScoreRow>(
+    i: number,
+    key: K,
+    val: ScoreRow[K]
+  ) => {
+    setRows((rs) =>
+      rs.map((r, idx) => (idx === i ? { ...r, [key]: val } : r))
+    );
   };
 
   const save = async () => {
@@ -41,7 +55,7 @@ export default function TutorScoreForm({
           studentId: r.studentId,
           score: r.status === "absent" ? 0 : Number(r.score),
           comment: r.comment,
-          status: r.status as "completed" | "absent",
+          status: r.status,
         })),
     });
     setSaving(false);
@@ -85,7 +99,9 @@ export default function TutorScoreForm({
               <td className="p-3">
                 <select
                   value={r.status}
-                  onChange={(e) => update(i, "status", e.target.value)}
+                  onChange={(e) =>
+                    update(i, "status", e.target.value as ScoreRow["status"])
+                  }
                   className="text-xs px-2 py-1 border rounded"
                 >
                   <option value="completed">Completed</option>
