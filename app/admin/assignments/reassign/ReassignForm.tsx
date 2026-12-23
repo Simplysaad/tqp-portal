@@ -74,7 +74,7 @@ export default function ReassignStudentForm() {
       const tutorProgram =
         (group?.tutor as any)?.user?.program
         // (group?.tutor as any)?.program;
-      if (activeStudent.program !== tutorProgram) return false;
+      // if (activeStudent.program !== tutorProgram) return false;
 
       // Respect female-only rule
       // if (group?.rules?.femaleOnly && activeStudent.gender !== "female") {
