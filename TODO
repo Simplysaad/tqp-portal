@@ -1,43 +1,13 @@
-07:41:18.127 > Build error occurred
-07:41:18.132 Error: Turbopack build failed with 5 errors:
-07:41:18.133 Error: Module not found: Can't resolve '@/lib/auth'
-07:41:18.133   4 | import CreateAssessmentModal from "@/components/CreateAssessmentModal";
-07:41:18.133   5 | import AdminAssessmentsList from "@/components/AdminAssessmentsList";
-07:41:18.133 > 6 | import { getSession } from "@/lib/auth";
-07:41:18.134     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-07:41:18.134   7 |
-07:41:18.134   8 | export default async function AdminAssessmentsPage() {
-07:41:18.134   9 |   await connectDB();
-07:41:18.136 Error: Module not found: Can't resolve '@/lib/auth'
-07:41:18.136   2 | import { redirect } from "next/navigation";
-07:41:18.136   3 | import { recordAssessmentJoin } from "@/actions/assessment.action";
-07:41:18.137 > 4 | import { getSession } from "@/lib/auth"; // adapt to your auth
-07:41:18.137     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-07:41:18.137   5 | import Student from "@/models/student.model";
-07:41:18.137   6 | import connectDB from "@/lib/db";
-07:41:18.137   7 |
-07:41:18.139 Error: Module not found: Can't resolve '@/lib/auth'
-07:41:18.139   1 | import connectDB from "@/lib/db";
-07:41:18.139   2 | import Student from "@/models/student.model";
-07:41:18.139 > 3 | import { getSession } from "@/lib/auth";
-07:41:18.139     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-07:41:18.139   4 | import {
-07:41:18.139   5 |   getStudentApprovedResults,
-07:41:18.139   6 |   getCumulativeResult,
-07:41:18.140 Error: Module not found: Can't resolve '@/lib/auth'
-07:41:18.140   1 | import connectDB from "@/lib/db";
-07:41:18.140   2 | import Tutor from "@/models/tutor.model";
-07:41:18.140 > 3 | import { getSession } from "@/lib/auth";
-07:41:18.140     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-07:41:18.140   4 | import { getAssessmentForTutor } from "@/actions/assessment.action";
-07:41:18.140   5 | import TutorScoreForm from "@/components/TutorScoreForm";
-07:41:18.140   6 | import SetMeetingLinkForm from "@/components/SetMeetingLinkForm";
-07:41:18.141 Error: Module not found: Can't resolve '@/lib/auth'
-07:41:18.141   1 | import connectDB from "@/lib/db";
-07:41:18.141   2 | import Tutor from "@/models/tutor.model";
-07:41:18.142 > 3 | import { getSession } from "@/lib/auth";
-07:41:18.142     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-07:41:18.142   4 | import { getTutorAssessments } from "@/actions/assessment.action";
-07:41:18.142   5 | import Link from "next/link";
-07:41:18.142   6 |
-07:41:18.223 Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
+08:29:16.946 actions/assessment.action.ts(68,7): error TS2769: No overload matches this call.
+08:29:16.949 actions/assessment.action.ts(77,58): error TS2339: Property '_id' does not exist on type 'never'.
+08:29:16.949 actions/assessment.action.ts(78,44): error TS2339: Property '_id' does not exist on type 'never'.
+08:29:16.949 actions/assessment.action.ts(81,55): error TS2339: Property '_id' does not exist on type 'never'.
+08:29:16.949 app/student/results/page.tsx(24,22): error TS18046: 'key' is of type 'unknown'.
+08:29:16.950 components/TutorScoreForm.tsx(29,14): error TS7006: Parameter 'rs' implicitly has an 'any' type.
+08:29:16.950 components/TutorScoreForm.tsx(29,29): error TS7006: Parameter 'r' implicitly has an 'any' type.
+08:29:16.950 components/TutorScoreForm.tsx(29,32): error TS7006: Parameter 'idx' implicitly has an 'any' type.
+08:29:16.950 components/TutorScoreForm.tsx(39,18): error TS7006: Parameter 'r' implicitly has an 'any' type.
+08:29:16.950 components/TutorScoreForm.tsx(40,15): error TS7006: Parameter 'r' implicitly has an 'any' type.
+08:29:16.950 components/TutorScoreForm.tsx(64,22): error TS7006: Parameter 'r' implicitly has an 'any' type.
+08:29:16.952 components/TutorScoreForm.tsx(64,25): error TS7006: Parameter 'i' implicitly has an 'any' type.
+08:29:17.074 Error: [BUILD_UTILS_SPAWN_1] Command "npm run build" exited with 1
