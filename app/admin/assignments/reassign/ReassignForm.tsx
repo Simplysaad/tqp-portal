@@ -55,7 +55,7 @@ export default function ReassignStudentForm() {
 
   const activeStudent = useMemo(
     () => students.find((s) => s._id === selectedStudentId),
-    [students, selectedStudentId]
+    [students, selectedStudentId],
   );
 
   // Derived (no setState during render)
@@ -71,15 +71,14 @@ export default function ReassignStudentForm() {
       if (!activeStudent) return true;
 
       // Program must match
-      const tutorProgram =
-        (group?.tutor as any)?.user?.program
-        // (group?.tutor as any)?.program;
-      // if (activeStudent.program !== tutorProgram) return false;
+      const tutorProgram = (group?.tutor as any)?.user?.program;
+      // ?? (group?.tutor as any)?.program;
+      if (activeStudent.program !== tutorProgram) return false;
 
       // Respect female-only rule
-      // if (group?.rules?.femaleOnly && activeStudent.gender !== "female") {
-      //   return false;
-      // }
+      if (group?.rules?.femaleOnly && activeStudent.gender !== "female") {
+        return false;
+      }
 
       return true;
     });
@@ -87,7 +86,7 @@ export default function ReassignStudentForm() {
 
   const activeGroup = useMemo(
     () => filteredGroups.find((g) => g._id === selectedGroupId),
-    [filteredGroups, selectedGroupId]
+    [filteredGroups, selectedGroupId],
   );
 
   // Clear selection if it becomes invalid (e.g. user changed the student)
@@ -107,7 +106,7 @@ export default function ReassignStudentForm() {
         label: s.user?.name || "Unnamed Student",
         sublabel: `Juz ${s.currentMemorization?.juz ?? "N/A"} • ${s.gender ?? "N/A"}`,
       })),
-    [students]
+    [students],
   );
 
   const groupOptions: Option[] = useMemo(
@@ -117,7 +116,7 @@ export default function ReassignStudentForm() {
         label: g.name || `Group ${g._id.slice(-4)}`,
         sublabel: `Tutor: ${g.tutor?.user?.name || g.tutor?.name || "Unassigned"} • Cap: ${g.students?.length || 0}/${g.rules?.maxCapacity || 5}`,
       })),
-    [filteredGroups]
+    [filteredGroups],
   );
 
   const handleRefresh = () => {
@@ -135,7 +134,7 @@ export default function ReassignStudentForm() {
     try {
       const res = await assignStudentToTutor(
         selectedStudentId,
-        selectedGroupId
+        selectedGroupId,
       );
 
       if (res.success) {
