@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
     Activity,
+    Award,
     BookOpen,
     ChevronDown,
+    ClipboardCheck,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -25,20 +27,30 @@ interface UserProfile {
     whatsappNumber?: string;
 }
 
-const studentTutorLinks = [
+// ---------- Role-specific link sets ----------
+
+const studentLinks = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { name: "Assessments", href: "/student/assessments", icon: ClipboardCheck },
+    { name: "Results", href: "/student/results", icon: Award },
+];
+
+const tutorLinks = [
+    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { name: "Assessments", href: "/tutor/assessments", icon: ClipboardCheck },
 ];
 
 const adminPrimaryLinks = [
     { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
     { name: "Analytics", href: "/admin/analytics", icon: Activity },
+    { name: "Assessments", href: "/admin/assessments", icon: ClipboardCheck },
 ];
 
 const adminOperationLinks = [
     { name: "Assignments", href: "/admin/assignments", icon: Zap },
     { name: "Groups", href: "/admin/groups", icon: Users },
     { name: "Students", href: "/admin/students", icon: UserCheck },
-    { name: "Tutors", href: "/admin/tutors", icon: Users },
+    { name: "Tutors", href: "/admin/tutor", icon: Users },
 ];
 
 const isPathActive = (pathname: string, href: string) =>
@@ -115,10 +127,24 @@ const Navbar = () => {
     if (isAuthPage || isMinimalPage) return null;
 
     const isAdmin = user?.role === "admin";
-    const primaryLinks = isAdmin ? adminPrimaryLinks : studentTutorLinks;
+    const isTutor = user?.role === "tutor";
+
+    // Role-aware primary navigation
+    const primaryLinks = isAdmin
+        ? adminPrimaryLinks
+        : isTutor
+          ? tutorLinks
+          : studentLinks;
+
     const isOperationsActive = adminOperationLinks.some((link) =>
         isPathActive(pathname, link.href),
     );
+
+    const brandSubtitle = isAdmin
+        ? "Admin Operations"
+        : isTutor
+          ? "Tutor Workspace"
+          : "Student Portal";
 
     const brand = (
         <Link href="/" className="flex items-center gap-3 group shrink-0">
@@ -130,7 +156,7 @@ const Navbar = () => {
                     TQP <span className="text-amber-600 font-serif font-normal text-base sm:text-lg">Portal</span>
                 </span>
                 <span className="text-[10px] tracking-widest uppercase font-medium text-emerald-800/70 block">
-                    {isAdmin ? "Admin Operations" : "Tajweed & Retention"}
+                    {isAdmin ? "Admin Operations" : brandSubtitle}
                 </span>
             </div>
         </Link>
@@ -305,7 +331,7 @@ const Navbar = () => {
                                         <ChevronDown className={`w-4 h-4 text-emerald-800 transition-transform ${isProfileOpen ? "rotate-180" : ""}`} />
                                     </button>
 
-                                    {isProfileOpen && (
+                                     {isProfileOpen && (
                                         <>
                                             <button
                                                 type="button"
