@@ -2,13 +2,15 @@
 "use server";
 
 import connectDB from "@/lib/db";
-import Assessment from "@/models/assessment.model";
+// import Assessment from "@/models/assessment.model";
 import TutorGroup from "@/models/tutorGroup.model";
 import Student from "@/models/student.model";
 import { Types } from "mongoose";
 import { revalidatePath } from "next/cache";
 
 // =============== ADMIN ===============
+
+import Assessment, { IAssessmentParticipant } from "@/models/assessment.model";
 
 export async function createAssessment(input: {
   title: string;
@@ -19,15 +21,15 @@ export async function createAssessment(input: {
   month?: number;
   startDate: Date;
   endDate: Date;
-  tutorGroupId?: string; // required for monthly_test
+  tutorGroupId?: string;
   meetingLink?: string;
-  adminId: string;       // user._id of the admin
-  studentIds?: string[]; // optional manual selection (exams)
+  adminId: string;
+  studentIds?: string[];
 }) {
   try {
     await connectDB();
 
-    let participants: any[] = [];
+    let participants: IAssessmentParticipant[] = [];
 
     if (input.type === "monthly_test") {
       if (!input.tutorGroupId) {
@@ -37,26 +39,30 @@ export async function createAssessment(input: {
       const group = await TutorGroup.findById(input.tutorGroupId).lean<any>();
       if (!group) return { success: false, error: "TutorGroup not found" };
 
-      participants = (group.students || []).map((studentId: Types.ObjectId) => ({
-        student: studentId,
-        tutor: group.tutor, // group tutor is the examiner
-        status: "invited",
-      }));
+      participants = (group.students || []).map(
+        (studentId: Types.ObjectId): IAssessmentParticipant => ({
+          student: studentId,
+          tutor: group.tutor,
+          status: "invited",
+        })
+      );
     } else {
-      // semester_exam: participants initially manual (admin can shuffle later)
       const ids = input.studentIds ?? [];
       const students = await Student.find({ _id: { $in: ids } })
         .select("_id tutor")
         .lean<any[]>();
 
-      participants = students.map((s) => ({
-        student: s._id,
-        tutor: undefined, // will be filled on shuffle
-        status: "invited",
-      }));
+      participants = students.map(
+        (s): IAssessmentParticipant => ({
+          student: s._id,
+          status: "invited",
+        })
+      );
     }
 
-    const doc = await Assessment.create({
+    // Cast the whole create input to `any` to bypass the strict Model.create
+    // overload — participants/tutorGroup unions are runtime-validated by Mongoose.
+    const doc: any = await Assessment.create({
       title: input.title,
       type: input.type,
       maxScore: input.maxScore,
@@ -65,25 +71,30 @@ export async function createAssessment(input: {
       month: input.month,
       startDate: input.startDate,
       endDate: input.endDate,
-      tutorGroup: input.tutorGroupId || null,
+      tutorGroup: input.tutorGroupId
+        ? new Types.ObjectId(input.tutorGroupId)
+        : null,
       participants,
       meetingLink: input.meetingLink,
       pseudoLink: "placeholder",
       status: "draft",
       createdBy: new Types.ObjectId(input.adminId),
-    });
+    } as any);
 
-    const baseUrl = process.env.BASE_URL ?? process.env.NEXT_PUBLIC_BASE_URL ?? "";
+    const baseUrl =
+      process.env.BASE_URL ?? process.env.NEXT_PUBLIC_BASE_URL ?? "";
     const pseudoLink = `${baseUrl}/assessment/join/${doc._id}`;
     await Assessment.findByIdAndUpdate(doc._id, { pseudoLink });
 
     revalidatePath("/admin/assessments");
-    return { success: true, data: { assessmentId: doc._id.toString(), pseudoLink } };
+    return {
+      success: true,
+      data: { assessmentId: doc._id.toString(), pseudoLink },
+    };
   } catch (e: any) {
     return { success: false, error: e.message };
   }
 }
-
 export async function publishAssessment(assessmentId: string) {
   try {
     await connectDB();
